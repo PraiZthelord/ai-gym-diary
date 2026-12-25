@@ -7,3 +7,5 @@ Create the fake diary (once: `pip install -e .`):
 
 This writes fake_diary.db here. Git ignores it, because no database file
 ever goes into git.
+
+Never type real entries into the fake diary. Rebuilding it deletes them.

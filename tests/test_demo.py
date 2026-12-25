@@ -99,3 +99,28 @@ def test_refuses_to_replace_other_files(tmp_path, content):
 
 def test_default_path_is_the_demo_folder():
     assert demo.FAKE_DB_PATH.parts[-3:] == ("data", "demo", "fake_diary.db")
+
+
+def test_easy_week_is_lighter_than_the_week_before():
+    first_weight = {d: sets[0].weight_kg for d, sets, _ in demo.generate_sessions() if sets}
+    # Week 6 day -> same day in week 7, the easy week
+    for before, easy in [
+        ("2025-02-10", "2025-02-17"),
+        ("2025-02-12", "2025-02-19"),
+        ("2025-02-14", "2025-02-21"),
+    ]:
+        assert first_weight[easy] < 0.9 * first_weight[before]
+
+
+def test_bad_days_are_lighter_than_the_last_same_weekday():
+    last_weight = {}
+    checked = 0
+    for when, sets, note in demo.generate_sessions():
+        if not sets:
+            continue
+        weekday = date.fromisoformat(when).weekday()
+        if note in demo.BAD_DAY_NOTES and weekday in last_weight:
+            assert sets[0].weight_kg < last_weight[weekday]
+            checked += 1
+        last_weight[weekday] = sets[0].weight_kg
+    assert checked > 0
