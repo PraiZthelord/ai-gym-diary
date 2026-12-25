@@ -16,10 +16,10 @@ ROOT = Path(__file__).resolve().parents[1]
 
 PRIVATE_FILE = re.compile(
     r"^data/private/"
-    r"|\.(db|sqlite|sqlite3)(-[^/]*)?$"
-    r"|\.log$"
+    r"|\.(db|db3|sqlite|sqlite3)([-.][^/]*)?$"
+    r"|\.log(\.[^/]*)?$"
     r"|(^|/)logs/"
-    r"|(^|/)\.env$",
+    r"|(^|/)\.env(\.[^/]*)?$",
     re.IGNORECASE,
 )
 
@@ -57,9 +57,17 @@ def private_files(listing):
         "diary.db-shm",
         "copy.sqlite-journal",
         "backup.sqlite3-wal",
+        "diary.db3",
+        "diary.db3-wal",
+        "diary.db3.bak",
+        "diary.db.bak",
+        "copy.sqlite.old",
+        "backup.sqlite3.bak",
         "app.log",
+        "app.log.1",
         "logs/today.txt",
         ".env",
+        ".env.local",
     ],
 )
 def test_git_ignores_private_files(path):
@@ -96,6 +104,7 @@ def test_no_private_files_anywhere_in_git_history():
 
 def test_private_file_check_finds_the_right_names():
     private = ["data/private/a.txt", "x/y.db", "y.DB-wal", "z.sqlite3", "a.log", "logs/a", ".env"]
+    private += ["d.db.bak", "d.db3", "d.db3.bak", "d.sqlite.old", "a.log.1", ".env.local"]
     normal = ["src/gym_diary/db.py", "tests/test_db.py", "data/demo/README.md", "catalog.md"]
     assert private_files("\n".join(private + normal)) == sorted(private)
 

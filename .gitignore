@@ -7,11 +7,20 @@ data/private/
 *.db-*
 *.sqlite-*
 *.sqlite3-*
+# Other database names and backup copies, such as diary.db.bak
+*.db3
+*.db3-*
+*.db3.*
+*.db.*
+*.sqlite.*
+*.sqlite3.*
 *.log
+*.log.*
 logs/
 
 # Secrets
 .env
+.env.*
 
 # Python
 __pycache__/
