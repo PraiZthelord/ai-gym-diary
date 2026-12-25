@@ -11,6 +11,7 @@ logs/
 
 # Python
 __pycache__/
+*.egg-info/
 *.pyc
 .venv/
 .pytest_cache/

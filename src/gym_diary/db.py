@@ -36,6 +36,12 @@ CREATE TABLE IF NOT EXISTS sets (
 );
 
 CREATE INDEX IF NOT EXISTS idx_sets_lift ON sets(lift);
+
+-- Facts about the diary itself, such as whether its data is fake.
+CREATE TABLE IF NOT EXISTS diary_info (
+    key   TEXT PRIMARY KEY NOT NULL,
+    value TEXT NOT NULL
+);
 """
 
 
@@ -52,3 +58,15 @@ def connect(path: str | Path = DEFAULT_DB_PATH) -> sqlite3.Connection:
     conn.execute("PRAGMA foreign_keys = ON")
     conn.executescript(SCHEMA)
     return conn
+
+
+def mark_as_fake(conn: sqlite3.Connection) -> None:
+    """Label this diary as made-up data. Only the demo builder should call this."""
+    with conn:
+        conn.execute("INSERT OR REPLACE INTO diary_info (key, value) VALUES ('is_fake', 'yes')")
+
+
+def is_fake(conn: sqlite3.Connection) -> bool:
+    """True if this diary is labelled as made-up data."""
+    row = conn.execute("SELECT value FROM diary_info WHERE key = 'is_fake'").fetchone()
+    return row is not None and row[0] == "yes"
