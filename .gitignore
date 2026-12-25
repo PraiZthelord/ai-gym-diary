@@ -3,6 +3,10 @@ data/private/
 *.db
 *.sqlite
 *.sqlite3
+# Helper files SQLite creates next to a database, such as diary.db-journal
+*.db-*
+*.sqlite-*
+*.sqlite3-*
 *.log
 logs/
 

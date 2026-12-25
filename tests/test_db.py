@@ -132,5 +132,7 @@ def test_numeric_strings_are_stored_as_numbers(conn):
     # SQLite converts "100" to a number on insert, so what is stored is valid.
     sid = add_session(conn)
     add_set(conn, sid, "1", kg="100", reps="5", rpe="8")
-    row = conn.execute("SELECT typeof(weight_kg) w, typeof(reps) r, typeof(rpe) p FROM sets").fetchone()
+    row = conn.execute(
+        "SELECT typeof(weight_kg) w, typeof(reps) r, typeof(rpe) p FROM sets"
+    ).fetchone()
     assert (row["w"], row["r"], row["p"]) == ("real", "integer", "real")

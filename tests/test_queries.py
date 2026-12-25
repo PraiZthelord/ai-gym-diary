@@ -133,3 +133,16 @@ def test_training_days_in_fake_diary(fake):
     assert count_training_days(fake) == 37
     # March 2025 has 13 Mondays, Wednesdays and Fridays, and the 14th was missed.
     assert count_training_days(fake, "2025-03-01", "2025-03-31") == 12
+
+
+def test_equal_sets_on_one_day_follow_set_number(empty):
+    sid = add_session(empty, "2025-03-01", [])
+    # Saved in reverse, so the order can't come from the ids.
+    for number in (3, 2, 1):
+        empty.execute(
+            "INSERT INTO sets (session_id, set_number, lift, weight_kg, reps, rpe)"
+            " VALUES (?, ?, 'squat', 140, 3, ?)",
+            (sid, number, 6 + number),
+        )
+    assert best_set(empty, "squat").rpe == 7  # set 1
+    assert [s.rpe for s in lift_history(empty, "squat")] == [7, 8, 9]
