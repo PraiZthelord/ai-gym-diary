@@ -1,0 +1,54 @@
+"""SQLite diary: schema and connection setup."""
+
+import sqlite3
+from pathlib import Path
+
+LIFTS = ("squat", "bench", "deadlift")
+
+# Real diary lives here. This folder is ignored by git.
+DEFAULT_DB_PATH = Path(__file__).resolve().parents[2] / "data" / "private" / "diary.db"
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS sessions (
+    id           INTEGER PRIMARY KEY,
+    session_date TEXT NOT NULL UNIQUE
+                 CHECK (date(session_date) IS NOT NULL
+                        AND date(session_date) = session_date),
+    notes        TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS sets (
+    id         INTEGER PRIMARY KEY,
+    session_id INTEGER NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+    set_number INTEGER NOT NULL
+               CHECK (typeof(set_number) = 'integer' AND set_number >= 1),
+    lift       TEXT NOT NULL CHECK (lift IN ('squat', 'bench', 'deadlift')),
+    weight_kg  REAL NOT NULL
+               CHECK (typeof(weight_kg) IN ('real', 'integer')
+                      AND weight_kg > 0 AND weight_kg < 1e6),
+    reps       INTEGER NOT NULL
+               CHECK (typeof(reps) = 'integer' AND reps >= 1),
+    rpe        REAL CHECK (rpe IS NULL
+                           OR (typeof(rpe) IN ('real', 'integer')
+                               AND rpe BETWEEN 1 AND 10
+                               AND rpe * 2 = CAST(rpe * 2 AS INTEGER))),
+    UNIQUE (session_id, set_number)
+);
+
+CREATE INDEX IF NOT EXISTS idx_sets_lift ON sets(lift);
+"""
+
+
+def connect(path: str | Path = DEFAULT_DB_PATH) -> sqlite3.Connection:
+    """Open the diary database and make sure the tables exist.
+
+    Pass ":memory:" for a throwaway database (used in tests).
+    """
+    path_str = str(path)
+    if path_str != ":memory:":
+        Path(path_str).parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(path_str)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
+    conn.executescript(SCHEMA)
+    return conn

@@ -1,0 +1,17 @@
+# Real user data and logs never go into git
+data/private/
+*.db
+*.sqlite
+*.sqlite3
+*.log
+logs/
+
+# Secrets
+.env
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
