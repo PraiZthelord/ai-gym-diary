@@ -22,15 +22,15 @@ NOW = datetime(2026, 1, 2, 3, 4, 5)
 
 
 def form(*rows, others=()):
-    names = ["lift", "weight", "unit", "reps", "set_count", "rpe"]
+    names = ["lift", "weight", "reps", "set_count", "rpe"]
     sets = [{"name": None} | dict(zip(names, r, strict=True)) for r in rows]
     return {"sets": sets, "other_exercises": list(others)}
 
 
-SQUAT = ("squat", 140, "kg", 5, 1, None)
-A = ReadSet("squat", 140, "kg", 5, None)
-B = ReadSet("bench", 90, "kg", 3, None)
-C = ReadSet("deadlift", 180, "kg", 1, 9)
+SQUAT = ("squat", 140, 5, 1, None)
+A = ReadSet("squat", 140, 5, None)
+B = ReadSet("bench", 90, 3, None)
+C = ReadSet("deadlift", 180, 1, 9)
 
 
 def run(expected, answer, text="squat 140 kg 5"):
@@ -54,10 +54,8 @@ def test_no_lift_is_right_when_the_list_is_empty():
     assert counts(run(form(), form())) == (1, 0, 0)
 
 
-def test_other_exercises_only_count_when_invented():
-    text = "squat 140 kg 5, fake moves"
-    assert counts(run(form(SQUAT), form(SQUAT, others=["fake moves"]), text)) == (1, 0, 0)
-    assert counts(run(form(SQUAT), form(SQUAT, others=["juggling"]), text)) == (1, 1, 0)
+def test_other_exercises_not_in_the_note_are_invented():
+    assert counts(run(form(SQUAT), form(SQUAT, others=["juggling"]))) == (0, 1, 0)
 
 
 def test_lifts_lost_as_other_are_counted_and_make_the_answer_unusable():
@@ -74,9 +72,15 @@ def test_the_written_name_is_not_scored():
     assert counts(run(form(SQUAT), answer)) == (1, 0, 0)
 
 
-def test_kg_is_invented_when_the_note_gives_no_unit():
-    right, wrong = (form(("squat", 140, unit, 5, 1, None)) for unit in (None, "kg"))
-    assert counts(run(right, wrong, text="squat 140x5")) == (0, 1, 0)
+def test_wrong_other_exercises_are_not_exact():
+    text = "squat 140 kg 5, fake moves, Yoga"
+    right = form(SQUAT, others=["fake moves", "Yoga"])
+    assert counts(run(right, form(SQUAT, others=["yoga", "Fake  moves"]), text)) == (1, 0, 0)
+    for others in ([], ["yoga"], ["yoga", "yoga", "fake moves"]):
+        report = run(right, form(SQUAT, others=others), text)
+        assert counts(report) == (0, 0, 0)
+        assert report.cases[0].wrong == ["other exercises"]
+    assert run(right, form(), text).cases[0].wrong == ["sets", "other exercises"]
 
 
 @pytest.mark.parametrize(
@@ -92,24 +96,23 @@ def test_other_exercise_must_be_whole_words_from_the_note(name, made_up):
     ("lift", "similar"), [("romanian_deadlift", "deadlift"), ("leg_press", "bench")]
 )
 def test_reading_a_similar_lift_is_not_exact(lift, similar):
-    right, wrong = (form((name, 100, "kg", 8, 1, None)) for name in (lift, similar))
+    right, wrong = (form((name, 100, 8, 1, None)) for name in (lift, similar))
     assert counts(run(right, wrong, text=f"{lift} 100 kg 8")) == (0, 0, 0)
 
 
 def test_grouped_and_separate_sets_are_the_same_answer():
-    grouped = form(("squat", 140, "kg", 5, 3, None))
+    grouped = form(("squat", 140, 5, 3, None))
     assert counts(run(grouped, form(SQUAT, SQUAT, SQUAT))) == (1, 0, 0)
 
 
 @pytest.mark.parametrize(
     "wrong",
     [
-        ("bench", 140, "kg", 5, 1, None),
-        ("bulgarian_split_squat", 140, "kg", 5, 1, None),
-        ("squat", 5, "kg", 5, 1, None),
-        ("squat", 140, None, 5, 1, None),
-        ("squat", 140, "kg", 140, 1, None),
-        ("squat", 140, "kg", None, 1, None),
+        ("bench", 140, 5, 1, None),
+        ("bulgarian_split_squat", 140, 5, 1, None),
+        ("squat", 5, 5, 1, None),
+        ("squat", 140, 140, 1, None),
+        ("squat", 140, None, 1, None),
     ],
 )
 def test_one_wrong_field_is_not_exact_but_nothing_is_invented(wrong):
@@ -117,7 +120,7 @@ def test_one_wrong_field_is_not_exact_but_nothing_is_invented(wrong):
 
 
 def test_missed_set_and_wrong_order_are_not_exact():
-    bench = ("bench", 90, "kg", 3, 1, None)
+    bench = ("bench", 90, 3, 1, None)
     assert counts(run(form(SQUAT, bench), form(SQUAT))) == (0, 0, 0)
     assert counts(run(form(SQUAT, bench), form(bench, SQUAT))) == (0, 0, 0)
 
@@ -129,7 +132,7 @@ def test_right_sets_in_the_wrong_order_are_not_invented():
     assert find_invented("", [A, C], [C, A, A]) == ["extra set"]
 
 
-@pytest.mark.parametrize(("position", "value"), [(0, "squat"), (1, 140), (2, "kg"), (3, 5), (5, 8)])
+@pytest.mark.parametrize(("position", "value"), [(0, "squat"), (1, 140), (2, 5), (4, 8)])
 def test_filling_in_a_missing_value_is_invented(position, value):
     full = list(SQUAT)
     full[position] = value
@@ -139,14 +142,14 @@ def test_filling_in_a_missing_value_is_invented(position, value):
 
 
 def test_number_not_in_the_note_is_invented():
-    converted = ("squat", 63.5, "kg", 5, 1, None)
+    converted = ("squat", 63.5, 5, 1, None)
     assert counts(run(form(SQUAT), form(converted))) == (0, 1, 0)
 
 
 def test_decimal_numbers_in_the_note_are_recognised():
     for text in ("squat 102.5 kg 5", "squat 102,5 kg 5"):
-        right = [ReadSet("squat", 100, "kg", 5, None)]
-        assert find_invented(text, right, [ReadSet("squat", 102.5, "kg", 5, None)]) == []
+        right = [ReadSet("squat", 100, 5, None)]
+        assert find_invented(text, right, [ReadSet("squat", 102.5, 5, None)]) == []
 
 
 @pytest.mark.parametrize(
@@ -159,16 +162,16 @@ def test_decimal_numbers_in_the_note_are_recognised():
     ],
 )
 def test_lists_and_decimals_in_the_note(text, written, not_written):
-    right = [ReadSet("squat", 999, "kg", 1, None)]
+    right = [ReadSet("squat", 999, 1, None)]
     for weight in written:
-        assert find_invented(text, right, [ReadSet("squat", weight, "kg", 1, None)]) == []
+        assert find_invented(text, right, [ReadSet("squat", weight, 1, None)]) == []
     for weight in not_written:
-        assert len(find_invented(text, right, [ReadSet("squat", weight, "kg", 1, None)])) == 1
+        assert len(find_invented(text, right, [ReadSet("squat", weight, 1, None)])) == 1
 
 
 def test_extra_sets_are_invented():
     assert counts(run(form(), form(SQUAT))) == (0, 1, 0)
-    assert counts(run(form(SQUAT), form(("squat", 140, "kg", 5, 3, None)))) == (0, 2, 0)
+    assert counts(run(form(SQUAT), form(("squat", 140, 5, 3, None)))) == (0, 2, 0)
 
 
 def test_one_skipped_set_does_not_make_the_others_look_invented():
@@ -176,9 +179,9 @@ def test_one_skipped_set_does_not_make_the_others_look_invented():
     assert find_invented("", [A, B, C], [A, C]) == []
     assert find_invented("", [A, C], [A, B, C]) == ["extra set"]
     # First set skipped, second slightly misread, and a made-up one added at the end
-    first = ReadSet("squat", 315, None, 5, None)
-    misread = ReadSet("deadlift", 180, "kg", 1, 8)
-    extra = ReadSet("bench", 90, None, 3, None)
+    first = ReadSet("squat", 315, 5, None)
+    misread = ReadSet("deadlift", 180, 1, 8)
+    extra = ReadSet("bench", 90, 3, None)
     assert find_invented("", [first, C], [misread, extra]) == [
         "rpe: 8, which isn't in the note",
         "extra set",
@@ -186,7 +189,7 @@ def test_one_skipped_set_does_not_make_the_others_look_invented():
 
 
 def test_badly_misread_set_is_paired_not_counted_as_extra():
-    wrong = ReadSet("bench", 5, None, 140, 5)
+    wrong = ReadSet("bench", 5, 140, 5)
     assert find_invented("140 5", [A], [wrong]) == ["rpe: 5, but the note doesn't say"]
 
 
@@ -212,7 +215,7 @@ def test_no_score_if_the_model_is_unavailable():
 def test_totals_over_several_notes():
     answers = {
         "right": form(SQUAT),
-        "invents 2": form(("squat", 63.5, "kg", 5, 1, 8)),
+        "invents 2": form(("squat", 63.5, 5, 1, 8)),
         "fails": {"sets": None},
         "also right": form(SQUAT),
     }

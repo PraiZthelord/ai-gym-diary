@@ -19,14 +19,19 @@ def fake_model(monkeypatch, tmp_path):
 def test_practice_notes_load_and_use_tracked_lifts():
     cases, skipped = practice.load_notes()
     assert practice.PRACTICE_PATH.name == "practice.jsonl"
-    assert (len(cases), skipped) == (20, 0)
-    assert {row["lift"] for case in cases for row in case.expected["sets"]} == set(LIFTS)
+    assert (len(cases), skipped) == (30, 0)
+    lifts = {row["lift"] for case in cases for row in case.expected["sets"]}
+    assert lifts == {*LIFTS, None}  # None is for an unclear name, such as "curls"
 
 
-def test_missing_units_in_the_practice_notes_stay_missing():
-    cases, _ = practice.load_notes()
-    units = {case.id: {row["unit"] for row in case.expected["sets"]} for case in cases}
-    assert (units["p01"], units["p08"]) == ({"kg"}, {None})
+def test_units_in_the_practice_notes_are_not_scored():
+    rows = [row for case in practice.load_notes()[0] for row in case.expected["sets"]]
+    assert not any("unit" in row for row in rows)
+
+
+def test_the_form_and_prompt_have_no_unit():
+    assert "unit" not in json.dumps(reading.FORM_SCHEMA)
+    assert "unit" not in reading.INSTRUCTIONS
 
 
 def test_skipped_notes_are_counted_in_the_saved_result(fake_model, monkeypatch, tmp_path):
@@ -48,12 +53,15 @@ def test_score_is_saved_only_when_asked(fake_model, capsys):
     practice.main(["--save"])
     [path] = fake_model.iterdir()
     saved = json.loads(path.read_text(encoding="utf-8"))
-    # Only the two notes without a tracked lift are right with an empty form.
-    assert (saved["exact"], saved["total"], saved["skipped"]) == (2, 20, 0)
-    assert saved["prompt_version"].startswith("v1-")
+    # Only the note without any exercise is right with an empty form.
+    assert (saved["exact"], saved["total"], saved["skipped"]) == (1, 30, 0)
+    assert saved["prompt_version"].startswith("v2-")
     assert saved["model"] == practice.DEFAULT_MODEL
     assert saved["date"]
-    assert "Exact matches:   2/20" in capsys.readouterr().out
+    printed = capsys.readouterr().out
+    assert "Exact matches:   1/30" in printed
+    assert "First 20 notes only: 1/20 exact" in printed
+    assert "p20: 'calf raises 3x20 and planks, nothing else' wrong other exercises" in printed
 
 
 def test_nothing_is_saved_if_the_model_is_unavailable(fake_model, monkeypatch):

@@ -1,0 +1,1293 @@
+{
+  "model": "qwen3-vl:8b",
+  "prompt_version": "v2-4944dd28",
+  "date": "2026-12-26T14:33:42",
+  "total": 30,
+  "skipped": 0,
+  "exact": 21,
+  "no_answer": 0,
+  "invented_values": 12,
+  "notes_with_invented_values": 5,
+  "lost_lifts": 0,
+  "cases": [
+    {
+      "id": "p01",
+      "text": "incline bench 32.5kg, 3 sets of 8",
+      "expected": {
+        "sets": [
+          {
+            "name": null,
+            "set_count": 3,
+            "lift": "incline_bench",
+            "weight": 32.5,
+            "reps": 8,
+            "rpe": null
+          }
+        ],
+        "other_exercises": []
+      },
+      "answer": {
+        "sets": [
+          {
+            "name": "incline bench",
+            "lift": "incline_bench",
+            "weight": 32.5,
+            "reps": 8,
+            "set_count": 3,
+            "rpe": null
+          }
+        ],
+        "other_exercises": []
+      },
+      "problem": null,
+      "exact": true,
+      "wrong": [],
+      "invented": [],
+      "lost": []
+    },
+    {
+      "id": "p02",
+      "text": "leg extensions 45 kg for 15",
+      "expected": {
+        "sets": [
+          {
+            "name": null,
+            "set_count": 1,
+            "lift": "leg_extension",
+            "weight": 45,
+            "reps": 15,
+            "rpe": null
+          }
+        ],
+        "other_exercises": []
+      },
+      "answer": {
+        "sets": [
+          {
+            "name": "leg extensions",
+            "lift": "leg_extension",
+            "weight": 45,
+            "reps": 15,
+            "set_count": 1,
+            "rpe": null
+          }
+        ],
+        "other_exercises": []
+      },
+      "problem": null,
+      "exact": true,
+      "wrong": [],
+      "invented": [],
+      "lost": []
+    },
+    {
+      "id": "p03",
+      "text": "hammer curls 3x12 with 12.5 kg, preacher curl 20x9",
+      "expected": {
+        "sets": [
+          {
+            "name": null,
+            "set_count": 3,
+            "lift": "hammer_curl",
+            "weight": 12.5,
+            "reps": 12,
+            "rpe": null
+          },
+          {
+            "name": null,
+            "set_count": 1,
+            "lift": "preacher_curl",
+            "weight": 20,
+            "reps": 9,
+            "rpe": null
+          }
+        ],
+        "other_exercises": []
+      },
+      "answer": {
+        "sets": [
+          {
+            "name": "hammer curls",
+            "lift": "hammer_curl",
+            "weight": 12.5,
+            "reps": 12,
+            "set_count": 3,
+            "rpe": null
+          },
+          {
+            "name": "preacher curl",
+            "lift": "preacher_curl",
+            "weight": 20,
+            "reps": 9,
+            "set_count": 2,
+            "rpe": null
+          }
+        ],
+        "other_exercises": []
+      },
+      "problem": null,
+      "exact": false,
+      "wrong": [
+        "sets"
+      ],
+      "invented": [
+        "extra set"
+      ],
+      "lost": []
+    },
+    {
+      "id": "p04",
+      "text": "cable kickbacks 15kg x 15, RPE 7",
+      "expected": {
+        "sets": [
+          {
+            "name": null,
+            "set_count": 1,
+            "lift": "cable_kickback",
+            "weight": 15,
+            "reps": 15,
+            "rpe": 7
+          }
+        ],
+        "other_exercises": []
+      },
+      "answer": {
+        "sets": [
+          {
+            "name": "cable kickbacks",
+            "lift": "cable_kickback",
+            "weight": 15,
+            "reps": 15,
+            "set_count": 1,
+            "rpe": 7
+          }
+        ],
+        "other_exercises": []
+      },
+      "problem": null,
+      "exact": true,
+      "wrong": [],
+      "invented": [],
+      "lost": []
+    },
+    {
+      "id": "p05",
+      "text": "woke up at 6, deadlifted 97.5 kg for 4",
+      "expected": {
+        "sets": [
+          {
+            "name": null,
+            "set_count": 1,
+            "lift": "deadlift",
+            "weight": 97.5,
+            "reps": 4,
+            "rpe": null
+          }
+        ],
+        "other_exercises": []
+      },
+      "answer": {
+        "sets": [
+          {
+            "name": "deadlifted",
+            "lift": "deadlift",
+            "weight": 97.5,
+            "reps": 4,
+            "set_count": 1,
+            "rpe": null
+          }
+        ],
+        "other_exercises": []
+      },
+      "problem": null,
+      "exact": true,
+      "wrong": [],
+      "invented": [],
+      "lost": []
+    },
+    {
+      "id": "p06",
+      "text": "good mornings: 40kg, 2 sets of 10",
+      "expected": {
+        "sets": [
+          {
+            "name": null,
+            "set_count": 2,
+            "lift": "good_morning",
+            "weight": 40,
+            "reps": 10,
+            "rpe": null
+          }
+        ],
+        "other_exercises": []
+      },
+      "answer": {
+        "sets": [
+          {
+            "name": "good mornings",
+            "lift": "good_morning",
+            "weight": 40,
+            "reps": 10,
+            "set_count": 2,
+            "rpe": null
+          }
+        ],
+        "other_exercises": []
+      },
+      "problem": null,
+      "exact": true,
+      "wrong": [],
+      "invented": [],
+      "lost": []
+    },
+    {
+      "id": "p07",
+      "text": "shoulder felt weird so I skipped bench and went home",
+      "expected": {
+        "sets": [],
+        "other_exercises": []
+      },
+      "answer": {
+        "sets": [
+          {
+            "name": "shoulder felt weird so I skipped bench and went home",
+            "lift": null,
+            "weight": null,
+            "reps": null,
+            "set_count": null,
+            "rpe": null
+          }
+        ],
+        "other_exercises": []
+      },
+      "problem": null,
+      "exact": false,
+      "wrong": [
+        "sets"
+      ],
+      "invented": [
+        "extra set"
+      ],
+      "lost": []
+    },
+    {
+      "id": "p08",
+      "text": "squat 62.5x6, 72.5x4, then leg curls 3x12 at 35",
+      "expected": {
+        "sets": [
+          {
+            "name": null,
+            "set_count": 1,
+            "lift": "squat",
+            "weight": 62.5,
+            "reps": 6,
+            "rpe": null
+          },
+          {
+            "name": null,
+            "set_count": 1,
+            "lift": "squat",
+            "weight": 72.5,
+            "reps": 4,
+            "rpe": null
+          },
+          {
+            "name": null,
+            "set_count": 3,
+            "lift": "leg_curl",
+            "weight": 35,
+            "reps": 12,
+            "rpe": null
+          }
+        ],
+        "other_exercises": []
+      },
+      "answer": {
+        "sets": [
+          {
+            "name": "squat",
+            "lift": "squat",
+            "weight": 62.5,
+            "reps": 6,
+            "set_count": 1,
+            "rpe": null
+          },
+          {
+            "name": "squat",
+            "lift": "squat",
+            "weight": 72.5,
+            "reps": 4,
+            "set_count": 1,
+            "rpe": null
+          },
+          {
+            "name": "leg curls",
+            "lift": "leg_curl",
+            "weight": 35,
+            "reps": 12,
+            "set_count": 3,
+            "rpe": null
+          }
+        ],
+        "other_exercises": []
+      },
+      "problem": null,
+      "exact": true,
+      "wrong": [],
+      "invented": [],
+      "lost": []
+    },
+    {
+      "id": "p09",
+      "text": "OHP 32.5 for 6, lateral raises 3x15 with 7.5",
+      "expected": {
+        "sets": [
+          {
+            "name": null,
+            "set_count": 1,
+            "lift": "overhead_press",
+            "weight": 32.5,
+            "reps": 6,
+            "rpe": null
+          },
+          {
+            "name": null,
+            "set_count": 3,
+            "lift": "lateral_raise",
+            "weight": 7.5,
+            "reps": 15,
+            "rpe": null
+          }
+        ],
+        "other_exercises": []
+      },
+      "answer": {
+        "sets": [
+          {
+            "name": "OHP",
+            "lift": "overhead_press",
+            "weight": 32.5,
+            "reps": 6,
+            "set_count": 1,
+            "rpe": null
+          },
+          {
+            "name": "lateral raises",
+            "lift": "lateral_raise",
+            "weight": 7.5,
+            "reps": 15,
+            "set_count": 3,
+            "rpe": null
+          }
+        ],
+        "other_exercises": []
+      },
+      "problem": null,
+      "exact": true,
+      "wrong": [],
+      "invented": [],
+      "lost": []
+    },
+    {
+      "id": "p10",
+      "text": "triceps pushdown 25x12, 27.5x10, 30x8",
+      "expected": {
+        "sets": [
+          {
+            "name": null,
+            "set_count": 1,
+            "lift": "triceps_pushdown",
+            "weight": 25,
+            "reps": 12,
+            "rpe": null
+          },
+          {
+            "name": null,
+            "set_count": 1,
+            "lift": "triceps_pushdown",
+            "weight": 27.5,
+            "reps": 10,
+            "rpe": null
+          },
+          {
+            "name": null,
+            "set_count": 1,
+            "lift": "triceps_pushdown",
+            "weight": 30,
+            "reps": 8,
+            "rpe": null
+          }
+        ],
+        "other_exercises": []
+      },
+      "answer": {
+        "sets": [
+          {
+            "name": "triceps pushdown",
+            "lift": "triceps_pushdown",
+            "weight": 25,
+            "reps": 12,
+            "set_count": 3,
+            "rpe": null
+          },
+          {
+            "name": "triceps pushdown",
+            "lift": "triceps_pushdown",
+            "weight": 27.5,
+            "reps": 10,
+            "set_count": 3,
+            "rpe": null
+          },
+          {
+            "name": "triceps pushdown",
+            "lift": "triceps_pushdown",
+            "weight": 30,
+            "reps": 8,
+            "set_count": 3,
+            "rpe": null
+          }
+        ],
+        "other_exercises": []
+      },
+      "problem": null,
+      "exact": false,
+      "wrong": [
+        "sets"
+      ],
+      "invented": [
+        "extra set",
+        "extra set",
+        "extra set",
+        "extra set",
+        "extra set",
+        "extra set"
+      ],
+      "lost": []
+    },
+    {
+      "id": "p11",
+      "text": "close grip bench 40kg 2x8 and skull crushers 20kg 2x12",
+      "expected": {
+        "sets": [
+          {
+            "name": null,
+            "set_count": 2,
+            "lift": "close_grip_bench",
+            "weight": 40,
+            "reps": 8,
+            "rpe": null
+          },
+          {
+            "name": null,
+            "set_count": 2,
+            "lift": "skull_crusher",
+            "weight": 20,
+            "reps": 12,
+            "rpe": null
+          }
+        ],
+        "other_exercises": []
+      },
+      "answer": {
+        "sets": [
+          {
+            "name": "close grip bench",
+            "lift": "close_grip_bench",
+            "weight": 40,
+            "reps": 8,
+            "set_count": 2,
+            "rpe": null
+          },
+          {
+            "name": "skull crushers",
+            "lift": "skull_crusher",
+            "weight": 20,
+            "reps": 12,
+            "set_count": 2,
+            "rpe": null
+          }
+        ],
+        "other_exercises": []
+      },
+      "problem": null,
+      "exact": true,
+      "wrong": [],
+      "invented": [],
+      "lost": []
+    },
+    {
+      "id": "p12",
+      "text": "leg day: bulgarian split squats 3x8 at 16kg, leg press 4x10 at 115kg, hip thrust 85kg for 12",
+      "expected": {
+        "sets": [
+          {
+            "name": null,
+            "set_count": 3,
+            "lift": "bulgarian_split_squat",
+            "weight": 16,
+            "reps": 8,
+            "rpe": null
+          },
+          {
+            "name": null,
+            "set_count": 4,
+            "lift": "leg_press",
+            "weight": 115,
+            "reps": 10,
+            "rpe": null
+          },
+          {
+            "name": null,
+            "set_count": 1,
+            "lift": "hip_thrust",
+            "weight": 85,
+            "reps": 12,
+            "rpe": null
+          }
+        ],
+        "other_exercises": []
+      },
+      "answer": {
+        "sets": [
+          {
+            "name": "bulgarian split squats",
+            "lift": "bulgarian_split_squat",
+            "weight": 16,
+            "reps": 8,
+            "set_count": 3,
+            "rpe": null
+          },
+          {
+            "name": "leg press",
+            "lift": "leg_press",
+            "weight": 115,
+            "reps": 10,
+            "set_count": 4,
+            "rpe": null
+          },
+          {
+            "name": "hip thrust",
+            "lift": "hip_thrust",
+            "weight": 85,
+            "reps": 12,
+            "set_count": 1,
+            "rpe": null
+          }
+        ],
+        "other_exercises": []
+      },
+      "problem": null,
+      "exact": true,
+      "wrong": [],
+      "invented": [],
+      "lost": []
+    },
+    {
+      "id": "p13",
+      "text": "chest flys 3x12, didn't check the weight",
+      "expected": {
+        "sets": [
+          {
+            "name": null,
+            "set_count": 3,
+            "lift": "chest_fly",
+            "weight": null,
+            "reps": 12,
+            "rpe": null
+          }
+        ],
+        "other_exercises": []
+      },
+      "answer": {
+        "sets": [
+          {
+            "name": "chest flys",
+            "lift": "chest_fly",
+            "weight": null,
+            "reps": 12,
+            "set_count": 3,
+            "rpe": null
+          }
+        ],
+        "other_exercises": []
+      },
+      "problem": null,
+      "exact": true,
+      "wrong": [],
+      "invented": [],
+      "lost": []
+    },
+    {
+      "id": "p14",
+      "text": "lat pulldown with 47.5 kg",
+      "expected": {
+        "sets": [
+          {
+            "name": null,
+            "set_count": 1,
+            "lift": "lat_pulldown",
+            "weight": 47.5,
+            "reps": null,
+            "rpe": null
+          }
+        ],
+        "other_exercises": []
+      },
+      "answer": {
+        "sets": [
+          {
+            "name": "lat pulldown",
+            "lift": "lat_pulldown",
+            "weight": 47.5,
+            "reps": null,
+            "set_count": null,
+            "rpe": null
+          }
+        ],
+        "other_exercises": []
+      },
+      "problem": null,
+      "exact": true,
+      "wrong": [],
+      "invented": [],
+      "lost": []
+    },
+    {
+      "id": "p15",
+      "text": "some barbell curls at the end, arms were fried",
+      "expected": {
+        "sets": [
+          {
+            "name": null,
+            "set_count": 1,
+            "lift": "barbell_curl",
+            "weight": null,
+            "reps": null,
+            "rpe": null
+          }
+        ],
+        "other_exercises": []
+      },
+      "answer": {
+        "sets": [
+          {
+            "name": "barbell curls",
+            "lift": "barbell_curl",
+            "weight": null,
+            "reps": null,
+            "set_count": null,
+            "rpe": null
+          }
+        ],
+        "other_exercises": [
+          "some barbell curls at the end, arms were fried"
+        ]
+      },
+      "problem": null,
+      "exact": false,
+      "wrong": [
+        "other exercises"
+      ],
+      "invented": [],
+      "lost": []
+    },
+    {
+      "id": "p16",
+      "text": "reer delt fly 10kg x12",
+      "expected": {
+        "sets": [
+          {
+            "name": null,
+            "set_count": 1,
+            "lift": "rear_delt_fly",
+            "weight": 10,
+            "reps": 12,
+            "rpe": null
+          }
+        ],
+        "other_exercises": []
+      },
+      "answer": {
+        "sets": [
+          {
+            "name": "reer delt fly",
+            "lift": "rear_delt_fly",
+            "weight": 10,
+            "reps": 12,
+            "set_count": 1,
+            "rpe": null
+          }
+        ],
+        "other_exercises": []
+      },
+      "problem": null,
+      "exact": true,
+      "wrong": [],
+      "invented": [],
+      "lost": []
+    },
+    {
+      "id": "p17",
+      "text": "bech pres 47,5kg x4 finally!!",
+      "expected": {
+        "sets": [
+          {
+            "name": null,
+            "set_count": 1,
+            "lift": "bench",
+            "weight": 47.5,
+            "reps": 4,
+            "rpe": null
+          }
+        ],
+        "other_exercises": []
+      },
+      "answer": {
+        "sets": [
+          {
+            "name": "bech pres",
+            "lift": "overhead_press",
+            "weight": 47.5,
+            "reps": 4,
+            "set_count": 1,
+            "rpe": null
+          }
+        ],
+        "other_exercises": []
+      },
+      "problem": null,
+      "exact": false,
+      "wrong": [
+        "sets"
+      ],
+      "invented": [],
+      "lost": []
+    },
+    {
+      "id": "p18",
+      "text": "RDL 72.5kgg 3x 8",
+      "expected": {
+        "sets": [
+          {
+            "name": null,
+            "set_count": 3,
+            "lift": "romanian_deadlift",
+            "weight": 72.5,
+            "reps": 8,
+            "rpe": null
+          }
+        ],
+        "other_exercises": []
+      },
+      "answer": {
+        "sets": [
+          {
+            "name": "RDL",
+            "lift": "romanian_deadlift",
+            "weight": 72.5,
+            "reps": 8,
+            "set_count": 3,
+            "rpe": null
+          }
+        ],
+        "other_exercises": []
+      },
+      "problem": null,
+      "exact": true,
+      "wrong": [],
+      "invented": [],
+      "lost": []
+    },
+    {
+      "id": "p19",
+      "text": "barbell row 52.5 kg for 8",
+      "expected": {
+        "sets": [
+          {
+            "name": null,
+            "set_count": 1,
+            "lift": "barbell_row",
+            "weight": 52.5,
+            "reps": 8,
+            "rpe": null
+          }
+        ],
+        "other_exercises": []
+      },
+      "answer": {
+        "sets": [
+          {
+            "name": "barbell row",
+            "lift": "barbell_row",
+            "weight": 52.5,
+            "reps": 8,
+            "set_count": 1,
+            "rpe": null
+          }
+        ],
+        "other_exercises": []
+      },
+      "problem": null,
+      "exact": true,
+      "wrong": [],
+      "invented": [],
+      "lost": []
+    },
+    {
+      "id": "p20",
+      "text": "calf raises 3x20 and planks, nothing else",
+      "expected": {
+        "sets": [],
+        "other_exercises": [
+          "calf raises",
+          "planks"
+        ]
+      },
+      "answer": {
+        "sets": [
+          {
+            "name": "calf raises",
+            "lift": null,
+            "weight": 3,
+            "reps": 20,
+            "set_count": 3,
+            "rpe": null
+          }
+        ],
+        "other_exercises": [
+          "planks"
+        ]
+      },
+      "problem": null,
+      "exact": false,
+      "wrong": [
+        "sets",
+        "other exercises"
+      ],
+      "invented": [
+        "extra set",
+        "extra set",
+        "extra set"
+      ],
+      "lost": []
+    },
+    {
+      "id": "t01",
+      "text": "skull crushers 22.5 kg, 3 sets of 10",
+      "expected": {
+        "sets": [
+          {
+            "name": null,
+            "set_count": 3,
+            "lift": "skull_crusher",
+            "weight": 22.5,
+            "reps": 10,
+            "rpe": null
+          }
+        ],
+        "other_exercises": []
+      },
+      "answer": {
+        "sets": [
+          {
+            "name": "skull crushers",
+            "lift": "skull_crusher",
+            "weight": 22.5,
+            "reps": 10,
+            "set_count": 3,
+            "rpe": null
+          }
+        ],
+        "other_exercises": []
+      },
+      "problem": null,
+      "exact": true,
+      "wrong": [],
+      "invented": [],
+      "lost": []
+    },
+    {
+      "id": "t02",
+      "text": "hit a bench single at 57.5kg, RPE 9.5",
+      "expected": {
+        "sets": [
+          {
+            "name": null,
+            "set_count": 1,
+            "lift": "bench",
+            "weight": 57.5,
+            "reps": 1,
+            "rpe": 9.5
+          }
+        ],
+        "other_exercises": []
+      },
+      "answer": {
+        "sets": [
+          {
+            "name": "bench",
+            "lift": "bench",
+            "weight": 57.5,
+            "reps": 1,
+            "set_count": 1,
+            "rpe": 9.5
+          }
+        ],
+        "other_exercises": []
+      },
+      "problem": null,
+      "exact": true,
+      "wrong": [],
+      "invented": [],
+      "lost": []
+    },
+    {
+      "id": "t03",
+      "text": "leg curl 40 for 12",
+      "expected": {
+        "sets": [
+          {
+            "name": null,
+            "set_count": 1,
+            "lift": "leg_curl",
+            "weight": 40,
+            "reps": 12,
+            "rpe": null
+          }
+        ],
+        "other_exercises": []
+      },
+      "answer": {
+        "sets": [
+          {
+            "name": "leg curl",
+            "lift": "leg_curl",
+            "weight": 40,
+            "reps": 12,
+            "set_count": 1,
+            "rpe": null
+          }
+        ],
+        "other_exercises": []
+      },
+      "problem": null,
+      "exact": true,
+      "wrong": [],
+      "invented": [],
+      "lost": []
+    },
+    {
+      "id": "t04",
+      "text": "incline bench 35x8, 37.5x6, chest flys 2x15 at 12.5",
+      "expected": {
+        "sets": [
+          {
+            "name": null,
+            "set_count": 1,
+            "lift": "incline_bench",
+            "weight": 35,
+            "reps": 8,
+            "rpe": null
+          },
+          {
+            "name": null,
+            "set_count": 1,
+            "lift": "incline_bench",
+            "weight": 37.5,
+            "reps": 6,
+            "rpe": null
+          },
+          {
+            "name": null,
+            "set_count": 2,
+            "lift": "chest_fly",
+            "weight": 12.5,
+            "reps": 15,
+            "rpe": null
+          }
+        ],
+        "other_exercises": []
+      },
+      "answer": {
+        "sets": [
+          {
+            "name": "incline bench",
+            "lift": "incline_bench",
+            "weight": 35,
+            "reps": 8,
+            "set_count": 2,
+            "rpe": null
+          },
+          {
+            "name": "incline bench",
+            "lift": "incline_bench",
+            "weight": 37.5,
+            "reps": 6,
+            "set_count": 2,
+            "rpe": null
+          },
+          {
+            "name": "chest flys",
+            "lift": "chest_fly",
+            "weight": 12.5,
+            "reps": 15,
+            "set_count": 1,
+            "rpe": null
+          }
+        ],
+        "other_exercises": []
+      },
+      "problem": null,
+      "exact": false,
+      "wrong": [
+        "sets"
+      ],
+      "invented": [
+        "extra set"
+      ],
+      "lost": []
+    },
+    {
+      "id": "t05",
+      "text": "squat 5x3 at 77.5 kg then romanian deadlift 3x10 at 60 kg",
+      "expected": {
+        "sets": [
+          {
+            "name": null,
+            "set_count": 5,
+            "lift": "squat",
+            "weight": 77.5,
+            "reps": 3,
+            "rpe": null
+          },
+          {
+            "name": null,
+            "set_count": 3,
+            "lift": "romanian_deadlift",
+            "weight": 60,
+            "reps": 10,
+            "rpe": null
+          }
+        ],
+        "other_exercises": []
+      },
+      "answer": {
+        "sets": [
+          {
+            "name": "squat",
+            "lift": "squat",
+            "weight": 77.5,
+            "reps": 3,
+            "set_count": 5,
+            "rpe": null
+          },
+          {
+            "name": "romanian deadlift",
+            "lift": "romanian_deadlift",
+            "weight": 60,
+            "reps": 10,
+            "set_count": 3,
+            "rpe": null
+          }
+        ],
+        "other_exercises": []
+      },
+      "problem": null,
+      "exact": true,
+      "wrong": [],
+      "invented": [],
+      "lost": []
+    },
+    {
+      "id": "t06",
+      "text": "one set of lateral raises, 14 reps",
+      "expected": {
+        "sets": [
+          {
+            "name": null,
+            "set_count": 1,
+            "lift": "lateral_raise",
+            "weight": null,
+            "reps": 14,
+            "rpe": null
+          }
+        ],
+        "other_exercises": []
+      },
+      "answer": {
+        "sets": [
+          {
+            "name": "lateral raises",
+            "lift": "lateral_raise",
+            "weight": null,
+            "reps": 14,
+            "set_count": 1,
+            "rpe": null
+          }
+        ],
+        "other_exercises": []
+      },
+      "problem": null,
+      "exact": true,
+      "wrong": [],
+      "invented": [],
+      "lost": []
+    },
+    {
+      "id": "t07",
+      "text": "curls 3x10 with 15kg",
+      "expected": {
+        "sets": [
+          {
+            "name": null,
+            "set_count": 3,
+            "lift": null,
+            "weight": 15,
+            "reps": 10,
+            "rpe": null
+          }
+        ],
+        "other_exercises": []
+      },
+      "answer": {
+        "sets": [
+          {
+            "name": "curls",
+            "lift": "barbell_curl",
+            "weight": 15,
+            "reps": 10,
+            "set_count": 3,
+            "rpe": null
+          }
+        ],
+        "other_exercises": []
+      },
+      "problem": null,
+      "exact": true,
+      "wrong": [],
+      "invented": [],
+      "lost": []
+    },
+    {
+      "id": "t08",
+      "text": "hip trusts 92.5kg 2 x8",
+      "expected": {
+        "sets": [
+          {
+            "name": null,
+            "set_count": 2,
+            "lift": "hip_thrust",
+            "weight": 92.5,
+            "reps": 8,
+            "rpe": null
+          }
+        ],
+        "other_exercises": []
+      },
+      "answer": {
+        "sets": [
+          {
+            "name": "hip trusts",
+            "lift": "hip_thrust",
+            "weight": 92.5,
+            "reps": 8,
+            "set_count": 2,
+            "rpe": null
+          }
+        ],
+        "other_exercises": []
+      },
+      "problem": null,
+      "exact": true,
+      "wrong": [],
+      "invented": [],
+      "lost": []
+    },
+    {
+      "id": "t09",
+      "text": "overhead press 35kg for 7 and 6",
+      "expected": {
+        "sets": [
+          {
+            "name": null,
+            "set_count": 1,
+            "lift": "overhead_press",
+            "weight": 35,
+            "reps": 7,
+            "rpe": null
+          },
+          {
+            "name": null,
+            "set_count": 1,
+            "lift": "overhead_press",
+            "weight": 35,
+            "reps": 6,
+            "rpe": null
+          }
+        ],
+        "other_exercises": []
+      },
+      "answer": {
+        "sets": [
+          {
+            "name": "overhead press",
+            "lift": "overhead_press",
+            "weight": 35,
+            "reps": 7,
+            "set_count": 2,
+            "rpe": null
+          }
+        ],
+        "other_exercises": []
+      },
+      "problem": null,
+      "exact": false,
+      "wrong": [
+        "sets"
+      ],
+      "invented": [],
+      "lost": []
+    },
+    {
+      "id": "t10",
+      "text": "rowing machine 10 min, then lat pulldown 52.5kg for 8",
+      "expected": {
+        "sets": [
+          {
+            "name": null,
+            "set_count": 1,
+            "lift": "lat_pulldown",
+            "weight": 52.5,
+            "reps": 8,
+            "rpe": null
+          }
+        ],
+        "other_exercises": [
+          "rowing machine"
+        ]
+      },
+      "answer": {
+        "sets": [
+          {
+            "name": "lat pulldown",
+            "lift": "lat_pulldown",
+            "weight": 52.5,
+            "reps": 8,
+            "set_count": 1,
+            "rpe": null
+          }
+        ],
+        "other_exercises": [
+          "rowing machine 10 min"
+        ]
+      },
+      "problem": null,
+      "exact": false,
+      "wrong": [
+        "other exercises"
+      ],
+      "invented": [],
+      "lost": []
+    }
+  ]
+}

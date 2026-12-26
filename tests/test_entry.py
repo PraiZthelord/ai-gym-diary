@@ -16,7 +16,7 @@ from gym_diary.entry import (
 
 
 def row(**changes):
-    values = {"name": None, "lift": "squat", "weight": 140, "unit": "kg", "reps": 5}
+    values = {"name": None, "lift": "squat", "weight": 140, "reps": 5}
     values |= {"set_count": 1, "rpe": 8.5}
     return values | changes
 
@@ -26,7 +26,7 @@ def form(*rows, others=()):
 
 
 def test_reads_a_full_row():
-    assert read_form(form(row())) == ReadNote([ReadSet("squat", 140, "kg", 5, 8.5)], [])
+    assert read_form(form(row())) == ReadNote([ReadSet("squat", 140, 5, 8.5)], [])
 
 
 def test_no_lift_gives_no_sets():
@@ -125,28 +125,26 @@ def test_sets_with_missing_numbers_are_not_saved(missing):
 
 
 @pytest.mark.parametrize(
-    ("note", "unit", "assumed"),
+    ("note", "assumed"),
     [
-        ("100 kg x5", "kg", False),
-        ("100kgx5", "kg", False),
-        ("100KGx5", "kg", False),
-        ("100 kilos", "kg", False),
-        ("100x5", None, True),
-        ("100x5", "kg", True),  # the model made up the unit
-        ("100x5, ran 5 kilometers", "kg", True),
-        ("100x5, xkg", "kg", True),
+        ("100 kg x5", False),
+        ("100kgx5", False),
+        ("100KGx5", False),
+        ("100 kilos", False),
+        ("100x5", True),
+        ("100x5, ran 5 kilometers", True),
+        ("100x5, xkg", True),
     ],
 )
-def test_user_is_told_when_kg_is_assumed(note, unit, assumed):
-    [prepared] = prepare_to_confirm(note, [ReadSet("squat", 100, unit, 5, 8)])
+def test_user_is_told_when_kg_is_assumed(note, assumed):
+    [prepared] = prepare_to_confirm(note, [ReadSet("squat", 100, 5, 8)])
     assert (prepared.lift, prepared.weight_kg, prepared.reps, prepared.rpe) == ("squat", 100, 5, 8)
     if assumed:
-        assert prepared.unit_message == "No unit found for 100, so kg is assumed."
+        assert prepared.unit_message == "The note has no unit for 100, so kg is assumed."
     else:
         assert prepared.unit_message is None
 
 
-@pytest.mark.parametrize("unit", ["kg", None])
 @pytest.mark.parametrize(
     "note",
     [
@@ -162,9 +160,9 @@ def test_user_is_told_when_kg_is_assumed(note, unit, assumed):
         "squat 225 lb x5, ran 5 kilometers",
     ],
 )
-def test_notes_in_pounds_are_refused(note, unit):
+def test_notes_in_pounds_are_refused(note):
     with pytest.raises(ValueError, match="only takes kg"):
-        prepare_to_confirm(note, [ReadSet("squat", 185, unit, 5, None)])
+        prepare_to_confirm(note, [ReadSet("squat", 185, 5, None)])
 
 
 @pytest.mark.parametrize("note", ["elbow ok", "bulb", "pounding headache", "set 5 #2", ""])
@@ -173,7 +171,7 @@ def test_words_that_only_look_like_pounds_are_fine(note):
 
 
 def test_missing_weight_stays_missing_without_a_unit_message():
-    [prepared] = prepare_to_confirm("", [ReadSet("squat", None, None, 5, None)])
+    [prepared] = prepare_to_confirm("", [ReadSet("squat", None, 5, None)])
     assert (prepared.weight_kg, prepared.unit_message) == (None, None)
 
 
@@ -188,12 +186,12 @@ def test_other_exercises_are_named_but_give_no_sets():
     assert read.other_exercises == ["made-up moves", "Yoga"]
 
 
-@pytest.mark.parametrize("field", ["lift", "weight", "unit", "reps", "rpe"])
+@pytest.mark.parametrize("field", ["lift", "weight", "reps", "rpe"])
 def test_each_field_can_be_missing(field):
     [read] = read_form(form(row(**{field: None}))).sets
     assert getattr(read, field) is None
     [full] = read_form(form(row())).sets
-    others = {"lift", "weight", "unit", "reps", "rpe"} - {field}
+    others = {"lift", "weight", "reps", "rpe"} - {field}
     assert all(getattr(read, f) == getattr(full, f) for f in others)
 
 
@@ -228,8 +226,7 @@ SECRET = "private words"
         form(others=["leg_press"]),
         form(row(lift="curl")),
         form(row(lift="missing")),
-        form(row(unit="stone")),
-        form(row(unit="lb")),
+        form(row(unit="kg")),
         form(row(name=7)),
         form(row(weight=SECRET)),
         form(row(weight="140")),

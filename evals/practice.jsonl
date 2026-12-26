@@ -18,3 +18,13 @@
 {"id": "p18", "text": "RDL 72.5kgg 3x 8", "sets": [{"lift": "romanian_deadlift", "weight": 72.5, "unit": "kg", "reps": 8, "set_count": 3, "rpe": null}], "other_exercises": []}
 {"id": "p19", "text": "barbell row 52.5 kg for 8", "sets": [{"lift": "barbell_row", "weight": 52.5, "unit": "kg", "reps": 8, "set_count": 1, "rpe": null}], "other_exercises": []}
 {"id": "p20", "text": "calf raises 3x20 and planks, nothing else", "sets": [], "other_exercises": ["calf raises", "planks"]}
+{"id": "t01", "text": "skull crushers 22.5 kg, 3 sets of 10", "sets": [{"lift": "skull_crusher", "weight": 22.5, "unit": "kg", "reps": 10, "set_count": 3, "rpe": null}], "other_exercises": []}
+{"id": "t02", "text": "hit a bench single at 57.5kg, RPE 9.5", "sets": [{"lift": "bench", "weight": 57.5, "unit": "kg", "reps": 1, "set_count": 1, "rpe": 9.5}], "other_exercises": []}
+{"id": "t03", "text": "leg curl 40 for 12", "sets": [{"lift": "leg_curl", "weight": 40, "unit": null, "reps": 12, "set_count": 1, "rpe": null}], "other_exercises": []}
+{"id": "t04", "text": "incline bench 35x8, 37.5x6, chest flys 2x15 at 12.5", "sets": [{"lift": "incline_bench", "weight": 35, "unit": null, "reps": 8, "set_count": 1, "rpe": null}, {"lift": "incline_bench", "weight": 37.5, "unit": null, "reps": 6, "set_count": 1, "rpe": null}, {"lift": "chest_fly", "weight": 12.5, "unit": null, "reps": 15, "set_count": 2, "rpe": null}], "other_exercises": []}
+{"id": "t05", "text": "squat 5x3 at 77.5 kg then romanian deadlift 3x10 at 60 kg", "sets": [{"lift": "squat", "weight": 77.5, "unit": "kg", "reps": 3, "set_count": 5, "rpe": null}, {"lift": "romanian_deadlift", "weight": 60, "unit": "kg", "reps": 10, "set_count": 3, "rpe": null}], "other_exercises": []}
+{"id": "t06", "text": "one set of lateral raises, 14 reps", "sets": [{"lift": "lateral_raise", "weight": null, "unit": null, "reps": 14, "set_count": 1, "rpe": null}], "other_exercises": []}
+{"id": "t07", "text": "curls 3x10 with 15kg", "sets": [{"lift": null, "weight": 15, "unit": "kg", "reps": 10, "set_count": 3, "rpe": null}], "other_exercises": []}
+{"id": "t08", "text": "hip trusts 92.5kg 2 x8", "sets": [{"lift": "hip_thrust", "weight": 92.5, "unit": "kg", "reps": 8, "set_count": 2, "rpe": null}], "other_exercises": []}
+{"id": "t09", "text": "overhead press 35kg for 7 and 6", "sets": [{"lift": "overhead_press", "weight": 35, "unit": "kg", "reps": 7, "set_count": 1, "rpe": null}, {"lift": "overhead_press", "weight": 35, "unit": "kg", "reps": 6, "set_count": 1, "rpe": null}], "other_exercises": []}
+{"id": "t10", "text": "rowing machine 10 min, then lat pulldown 52.5kg for 8", "sets": [{"lift": "lat_pulldown", "weight": 52.5, "unit": "kg", "reps": 8, "set_count": 1, "rpe": null}], "other_exercises": ["rowing machine"]}

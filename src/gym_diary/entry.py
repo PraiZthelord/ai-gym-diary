@@ -15,7 +15,7 @@ from gym_diary.names import find_lift, is_in_note, is_unclear
 MAX_SET_COUNT = 50  # more than this is a misread, not a workout
 
 
-UNITS = ("kg",)
+# Weights are always in kg, so the form has no unit. Code checks the note instead.
 # These also match straight before the reps, as in 100kgx5.
 _KG = re.compile(r"(?<![a-z])(kgs?|kilos?|kilograms?)(?=x|[^a-z]|$)", re.IGNORECASE)
 _POUNDS = re.compile(r"(?<![a-z])(lb|pounds?(?=x|[^a-z]|$))|\d\s*#(?!\d)", re.IGNORECASE)
@@ -30,7 +30,6 @@ _SET_FIELDS = {
     "name": _or_missing({"type": "string"}),
     "lift": _or_missing({"type": "string", "enum": list(LIFTS)}),
     "weight": _or_missing({"type": "number"}),
-    "unit": _or_missing({"type": "string", "enum": list(UNITS)}),
     "reps": _or_missing({"type": "integer"}),
     "set_count": _or_missing({"type": "integer"}),
     "rpe": _or_missing({"type": "number"}),
@@ -74,8 +73,7 @@ class ReadSet:
     """One set as the note describes it. None means the note doesn't say."""
 
     lift: str | None
-    weight: float | None
-    unit: str | None
+    weight: float | None  # in kg
     reps: int | None
     rpe: float | None
     # What the note calls the lift. Not compared, so scoring only looks at the values above.
@@ -122,7 +120,6 @@ def read_form(form: dict) -> ReadNote:
         read_set = ReadSet(
             lift=_read_lift(row, number),
             weight=_read_number(row, "weight", number),
-            unit=_read_choice(row, "unit", number, UNITS),
             reps=_read_number(row, "reps", number, whole=True),
             rpe=_read_number(row, "rpe", number),
             name=row["name"],
@@ -172,7 +169,7 @@ class SetToConfirm:
 def prepare_to_confirm(note: str, sets: list[ReadSet]) -> list[SetToConfirm]:
     """Get the sets read from a note ready for the user to check.
 
-    Weights are in kg. If the note or the model gives no unit, the user is told kg is assumed.
+    Weights are in kg. If the note has no unit, the user is told kg is assumed.
     A note that mentions pounds is refused, so pounds are never saved as kg.
     """
     if mentions_pounds(note):
@@ -180,8 +177,8 @@ def prepare_to_confirm(note: str, sets: list[ReadSet]) -> list[SetToConfirm]:
     prepared = []
     for s in sets:
         message = None
-        if s.weight is not None and (s.unit is None or not _KG.search(note)):
-            message = f"No unit found for {s.weight:g}, so kg is assumed."
+        if s.weight is not None and not _KG.search(note):
+            message = f"The note has no unit for {s.weight:g}, so kg is assumed."
         question = _lift_question(note, s)
         prepared.append(SetToConfirm(s.lift, s.weight, s.reps, s.rpe, question, message))
     return prepared

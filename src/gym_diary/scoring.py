@@ -39,7 +39,8 @@ class CaseResult:
     expected: dict
     answer: dict | None  # what the model returned, even if unusable; None if it returned nothing
     problem: str | None  # why the answer was unusable, or None if it was fine
-    exact: bool  # compares the sets only, not the other exercises
+    exact: bool
+    wrong: list[str]  # "sets", "other exercises" or both; empty if exact or unusable
     invented: list[str]
     lost: list[str]  # tracked lifts the model listed as other exercises
 
@@ -85,6 +86,8 @@ def load_cases(path: str | Path, skip: Callable[[str], bool] = lambda text: Fals
             if skip(data["text"]):
                 continue
             rows = [{"name": None, "set_count": 1} | row for row in data["sets"]]
+            for row in rows:
+                row.pop("unit", None)  # always kg, so it isn't scored
             others = data.get("other_exercises", [])
             case = Case(data["id"], data["text"], {"sets": rows, "other_exercises": others})
             read_form(case.expected)
@@ -121,13 +124,20 @@ def score(
         date=now.isoformat(timespec="seconds"),
         total=len(results),
         skipped=skipped,
-        exact=sum(r.exact for r in results),
-        no_answer=sum(r.problem is not None for r in results),
-        invented_values=sum(len(r.invented) for r in results),
-        notes_with_invented_values=sum(bool(r.invented) for r in results),
-        lost_lifts=sum(len(r.lost) for r in results),
+        **totals(results),
         cases=results,
     )
+
+
+def totals(results: list[CaseResult]) -> dict[str, int]:
+    """Count what a report shows, for all its notes or only some of them."""
+    return {
+        "exact": sum(r.exact for r in results),
+        "no_answer": sum(r.problem is not None for r in results),
+        "invented_values": sum(len(r.invented) for r in results),
+        "notes_with_invented_values": sum(bool(r.invented) for r in results),
+        "lost_lifts": sum(len(r.lost) for r in results),
+    }
 
 
 def save_report(report: Report, folder: str | Path = RESULTS_FOLDER) -> Path:
@@ -197,7 +207,7 @@ def _without_right_sets(
 
 def _score_case(case: Case, read: Callable[[str], dict]) -> CaseResult:
     expected = read_form(case.expected).sets
-    answer, problem, exact, invented, lost = None, None, False, [], []
+    answer, problem, exact, wrong, invented, lost = None, None, False, [], [], []
     try:
         answer = read(case.text)
         got = read_form(answer)
@@ -208,10 +218,21 @@ def _score_case(case: Case, read: Callable[[str], dict]) -> CaseResult:
         if isinstance(exc, LostLiftError):
             lost = exc.names
     else:
-        exact = got.sets == expected
+        if got.sets != expected:
+            wrong.append("sets")
+        if _plain(got.other_exercises) != _plain(case.expected["other_exercises"]):
+            wrong.append("other exercises")
+        exact = not wrong
         invented = find_invented(case.text, expected, got.sets)
         invented += find_invented_exercises(case.text, got.other_exercises)
-    return CaseResult(case.id, case.text, case.expected, answer, problem, exact, invented, lost)
+    return CaseResult(
+        case.id, case.text, case.expected, answer, problem, exact, wrong, invented, lost
+    )
+
+
+def _plain(names: list[str]) -> list[str]:
+    """Names without capitals, extra spaces or order, to compare two lists."""
+    return sorted(" ".join(name.casefold().split()) for name in names)
 
 
 def _pair_up(
