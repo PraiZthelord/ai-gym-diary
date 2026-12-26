@@ -1,11 +1,23 @@
 import pytest
 
-from gym_diary.db import LIFTS
-from gym_diary.entry import FORM_SCHEMA, FormError, ReadNote, ReadSet, read_form
+from gym_diary.diary import SetEntry
+from gym_diary.entry import (
+    FORM_SCHEMA,
+    FormError,
+    LostLiftError,
+    ReadNote,
+    ReadSet,
+    confirm_lift,
+    mentions_pounds,
+    prepare_to_confirm,
+    read_form,
+    sets_to_save,
+)
 
 
 def row(**changes):
-    values = {"lift": "squat", "weight": 140, "unit": "kg", "reps": 5, "set_count": 1, "rpe": 8.5}
+    values = {"name": None, "lift": "squat", "weight": 140, "unit": "kg", "reps": 5}
+    values |= {"set_count": 1, "rpe": 8.5}
     return values | changes
 
 
@@ -21,24 +33,148 @@ def test_no_lift_gives_no_sets():
     assert read_form(form()) == ReadNote([], [])
 
 
-def plural(lift):
-    if lift.endswith("y"):
-        return lift[:-1] + "ies"
-    return lift + ("es" if lift.endswith(("s", "ch")) else "s")
+@pytest.mark.parametrize("name", ["squat", "leg presses", "Chest-flies", "RDLs", "bench press"])
+def test_tracked_lift_as_another_exercise_is_an_error(name):
+    with pytest.raises(LostLiftError) as error:
+        read_form(form(others=["yoga", name]))
+    assert error.value.names == [name]
+    assert name not in str(error.value)
 
 
-@pytest.mark.parametrize("lift", LIFTS)
-def test_no_tracked_lift_or_its_plural_can_be_another_exercise(lift):
-    for name in (lift, plural(lift)):
-        for written in (name, name.replace("_", " ").title(), name.replace("_", "-")):
-            with pytest.raises(FormError, match="tracks"):
-                read_form(form(others=[written]))
+@pytest.mark.parametrize(
+    ("name", "model_says", "lift"),
+    [
+        ("RDL", "deadlift", "romanian_deadlift"),  # code knows the name, so it wins
+        ("bench press", "leg_press", "bench"),
+        ("OHP", None, "overhead_press"),
+        ("curls", "barbell_curl", None),  # could be several lifts
+        ("press", "overhead_press", None),
+        ("presses", "overhead_press", None),
+        ("barbell bench", "bench", "bench"),
+        ("paused RDL", "deadlift", "deadlift"),  # only a suggestion, see the questions below
+        ("squta", "squat", "squat"),  # code doesn't know it, so the model decides
+        ("mystery", None, None),
+        (None, "squat", "squat"),
+    ],
+)
+def test_written_name_decides_the_lift(name, model_says, lift):
+    [read] = read_form(form(row(name=name, lift=model_says))).sets
+    assert read.lift == lift
 
 
-@pytest.mark.parametrize("name", ["leg presses", "chest flies", "chest flys", "incline benches"])
-def test_common_plurals_are_recognised(name):
-    with pytest.raises(FormError, match="tracks"):
-        read_form(form(others=[name]))
+def prepare(note, name, lift, **changes):
+    read = read_form(form(row(name=name, lift=lift, **changes))).sets
+    [prepared] = prepare_to_confirm(note, read)
+    return prepared
+
+
+@pytest.mark.parametrize(
+    ("note", "name", "models_choice"),
+    [
+        ("RDL 100x8", "RDL", "deadlift"),
+        ("Bench presses 60x5", "bench presses", "bench"),
+        ("deadlift 180x1", "deadlift", None),
+    ],
+)
+def test_known_names_need_no_check(note, name, models_choice):
+    prepared = prepare(note, name, models_choice)
+    assert prepared.lift_question is None
+    assert len(sets_to_save([prepared])) == 1
+
+
+@pytest.mark.parametrize(
+    ("note", "name", "models_choice", "question"),
+    [
+        ("paused RDL 100x8", "paused RDL", "deadlift", "Is 'paused RDL' deadlift?"),
+        ("sumo DL 100x8", "sumo DL", "deadlift", "Is 'sumo DL' deadlift?"),
+        ("stiff leg deadlift 80x8", "stiff leg deadlift", "romanian_deadlift", None),
+        ("hack squat 80x8", "hack squat", "leg_press", None),
+        ("decline bench 80x8", "decline bench", "incline_bench", None),
+        ("squta 80x8", "squta", "squat", "Is 'squta' squat?"),
+        ("squta 80x8", "squat", "squat", "Is this squat?"),  # not the note's own words
+        ("80x8", None, "squat", "Is this squat?"),
+        ("80x8", None, None, "Which lift is this?"),
+        ("curls 30x8", "curls", "barbell_curl", "Which lift is 'curls'?"),
+        ("mystery 30x8", "mystery", None, "Which lift is 'mystery'?"),
+    ],
+)
+def test_any_other_lift_must_be_checked_before_saving(note, name, models_choice, question):
+    prepared = prepare(note, name, models_choice)
+    assert prepared.lift_question is not None
+    if question:
+        assert prepared.lift_question == question
+    with pytest.raises(ValueError, match="set 1: please check the lift"):
+        sets_to_save([prepared])
+    checked = confirm_lift(prepared, "romanian_deadlift")
+    assert sets_to_save([checked]) == [
+        SetEntry("romanian_deadlift", prepared.weight_kg, prepared.reps, prepared.rpe)
+    ]
+
+
+def test_only_a_tracked_lift_can_be_confirmed():
+    with pytest.raises(ValueError, match="unknown lift"):
+        confirm_lift(prepare("sumo DL 100x8", "sumo DL", "deadlift"), "sumo deadlift")
+
+
+@pytest.mark.parametrize("missing", ["weight", "reps"])
+def test_sets_with_missing_numbers_are_not_saved(missing):
+    good = prepare("squat 140", "squat", "squat")
+    bad = prepare("squat 140", "squat", "squat", **{missing: None})
+    with pytest.raises(ValueError, match="set 2: the weight or reps"):
+        sets_to_save([good, bad])
+
+
+@pytest.mark.parametrize(
+    ("note", "unit", "assumed"),
+    [
+        ("100 kg x5", "kg", False),
+        ("100kgx5", "kg", False),
+        ("100KGx5", "kg", False),
+        ("100 kilos", "kg", False),
+        ("100x5", None, True),
+        ("100x5", "kg", True),  # the model made up the unit
+        ("100x5, ran 5 kilometers", "kg", True),
+        ("100x5, xkg", "kg", True),
+    ],
+)
+def test_user_is_told_when_kg_is_assumed(note, unit, assumed):
+    [prepared] = prepare_to_confirm(note, [ReadSet("squat", 100, unit, 5, 8)])
+    assert (prepared.lift, prepared.weight_kg, prepared.reps, prepared.rpe) == ("squat", 100, 5, 8)
+    if assumed:
+        assert prepared.unit_message == "No unit found for 100, so kg is assumed."
+    else:
+        assert prepared.unit_message is None
+
+
+@pytest.mark.parametrize("unit", ["kg", None])
+@pytest.mark.parametrize(
+    "note",
+    [
+        "squat 185 lb for 8",
+        "squat 185LB",
+        "squat 185lbx5",
+        "squat 185lbsx5",
+        "squat 185 pounds",
+        "squat 185 Poundsx5",
+        "squat 185#x5",
+        "squat 185 # x5",
+        "squat 100 kg, then 225 lb",
+        "squat 225 lb x5, ran 5 kilometers",
+    ],
+)
+def test_notes_in_pounds_are_refused(note, unit):
+    with pytest.raises(ValueError, match="only takes kg"):
+        prepare_to_confirm(note, [ReadSet("squat", 185, unit, 5, None)])
+
+
+@pytest.mark.parametrize("note", ["elbow ok", "bulb", "pounding headache", "set 5 #2", ""])
+def test_words_that_only_look_like_pounds_are_fine(note):
+    assert not mentions_pounds(note)
+
+
+def test_missing_weight_stays_missing_without_a_unit_message():
+    [prepared] = prepare_to_confirm("", [ReadSet("squat", None, None, 5, None)])
+    assert (prepared.weight_kg, prepared.unit_message) == (None, None)
 
 
 def test_untracked_variations_of_a_lift_are_other_exercises():
@@ -67,22 +203,6 @@ def test_set_count_repeats_the_set_in_order():
     assert len(read_form(form(row(set_count=50))).sets) == 50
 
 
-@pytest.mark.parametrize(
-    ("weight", "unit", "kg"),
-    [
-        (140, "kg", 140),
-        (102.5, "kg", 102.5),
-        (225, "lb", 102.06),
-        (100, "lb", 45.36),
-        (140, None, None),  # never guess the unit
-        (None, "kg", None),
-        (None, "lb", None),
-    ],
-)
-def test_weight_in_kg(weight, unit, kg):
-    assert ReadSet("squat", weight, unit, 5, None).weight_kg == kg
-
-
 SECRET = "private words"
 
 
@@ -109,6 +229,8 @@ SECRET = "private words"
         form(row(lift="curl")),
         form(row(lift="missing")),
         form(row(unit="stone")),
+        form(row(unit="lb")),
+        form(row(name=7)),
         form(row(weight=SECRET)),
         form(row(weight="140")),
         form(row(weight=True)),

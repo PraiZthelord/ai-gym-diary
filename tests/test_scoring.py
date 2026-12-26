@@ -6,7 +6,7 @@ from datetime import datetime
 import pytest
 
 from gym_diary.entry import FORM_SCHEMA, ReadSet
-from gym_diary.llm import ModelError
+from gym_diary.llm import ModelError, ModelUnavailable
 from gym_diary.scoring import (
     RESULTS_FOLDER,
     Case,
@@ -23,7 +23,7 @@ NOW = datetime(2026, 1, 2, 3, 4, 5)
 
 def form(*rows, others=()):
     names = ["lift", "weight", "unit", "reps", "set_count", "rpe"]
-    sets = [dict(zip(names, r, strict=True)) for r in rows]
+    sets = [{"name": None} | dict(zip(names, r, strict=True)) for r in rows]
     return {"sets": sets, "other_exercises": list(others)}
 
 
@@ -54,14 +54,29 @@ def test_no_lift_is_right_when_the_list_is_empty():
     assert counts(run(form(), form())) == (1, 0, 0)
 
 
-def test_other_exercises_must_match_but_order_and_capitals_do_not_matter():
-    text = "squat 140 kg 5, fake moves, Yoga"
-    right = form(SQUAT, others=["fake moves", "Yoga"])
-    assert counts(run(right, form(SQUAT, others=["yoga", "Fake  moves"]), text)) == (1, 0, 0)
-    assert counts(run(right, form(SQUAT, others=["yoga"]), text)) == (0, 0, 0)
-    assert counts(run(right, form(SQUAT), text)) == (0, 0, 0)
-    made_up = form(SQUAT, others=["fake moves", "Yoga", "juggling"])
-    assert counts(run(right, made_up, text)) == (0, 1, 0)
+def test_other_exercises_only_count_when_invented():
+    text = "squat 140 kg 5, fake moves"
+    assert counts(run(form(SQUAT), form(SQUAT, others=["fake moves"]), text)) == (1, 0, 0)
+    assert counts(run(form(SQUAT), form(SQUAT, others=["juggling"]), text)) == (1, 1, 0)
+
+
+def test_lifts_lost_as_other_are_counted_and_make_the_answer_unusable():
+    report = run(form(SQUAT), form(others=["RDLs", "bench press", "yoga"]))
+    assert counts(report) == (0, 0, 1)
+    assert report.lost_lifts == 2
+    assert report.cases[0].lost == ["RDLs", "bench press"]
+    assert run(form(SQUAT), form(SQUAT)).lost_lifts == 0
+
+
+def test_the_written_name_is_not_scored():
+    answer = form(SQUAT)
+    answer["sets"][0]["name"] = "squat"
+    assert counts(run(form(SQUAT), answer)) == (1, 0, 0)
+
+
+def test_kg_is_invented_when_the_note_gives_no_unit():
+    right, wrong = (form(("squat", 140, unit, 5, 1, None)) for unit in (None, "kg"))
+    assert counts(run(right, wrong, text="squat 140x5")) == (0, 1, 0)
 
 
 @pytest.mark.parametrize(
@@ -92,7 +107,7 @@ def test_grouped_and_separate_sets_are_the_same_answer():
         ("bench", 140, "kg", 5, 1, None),
         ("bulgarian_split_squat", 140, "kg", 5, 1, None),
         ("squat", 5, "kg", 5, 1, None),
-        ("squat", 140, "lb", 5, 1, None),
+        ("squat", 140, None, 5, 1, None),
         ("squat", 140, "kg", 140, 1, None),
         ("squat", 140, "kg", None, 1, None),
     ],
@@ -161,9 +176,9 @@ def test_one_skipped_set_does_not_make_the_others_look_invented():
     assert find_invented("", [A, B, C], [A, C]) == []
     assert find_invented("", [A, C], [A, B, C]) == ["extra set"]
     # First set skipped, second slightly misread, and a made-up one added at the end
-    first = ReadSet("squat", 315, "lb", 5, None)
+    first = ReadSet("squat", 315, None, 5, None)
     misread = ReadSet("deadlift", 180, "kg", 1, 8)
-    extra = ReadSet("bench", 90, "lb", 3, None)
+    extra = ReadSet("bench", 90, None, 3, None)
     assert find_invented("", [first, C], [misread, extra]) == [
         "rpe: 8, which isn't in the note",
         "extra set",
@@ -171,7 +186,7 @@ def test_one_skipped_set_does_not_make_the_others_look_invented():
 
 
 def test_badly_misread_set_is_paired_not_counted_as_extra():
-    wrong = ReadSet("bench", 5, "lb", 140, 5)
+    wrong = ReadSet("bench", 5, None, 140, 5)
     assert find_invented("140 5", [A], [wrong]) == ["rpe: 5, but the note doesn't say"]
 
 
@@ -189,6 +204,11 @@ def test_program_errors_are_not_hidden_as_no_answer():
         run(form(SQUAT), ZeroDivisionError())
 
 
+def test_no_score_if_the_model_is_unavailable():
+    with pytest.raises(ModelUnavailable):
+        run(form(SQUAT), ModelUnavailable("Ollama is off"))
+
+
 def test_totals_over_several_notes():
     answers = {
         "right": form(SQUAT),
@@ -202,9 +222,11 @@ def test_totals_over_several_notes():
     assert (report.invented_values, report.notes_with_invented_values) == (2, 1)
     assert report.summary().splitlines() == [
         "m:1b, prompt v1-abc, 2026-01-02T03:04:05",
+        "Notes skipped:   0",
         "Exact matches:   2/4",
         "Invented values: 2, counted per set or exercise (in 1/4 notes)",
-        "No answer:       1/4",
+        "Unusable answers: 1/4",
+        'Lifts lost as "other": 0 (these answers count as unusable)',
     ]
 
 
@@ -237,6 +259,9 @@ def test_results_folder_is_in_the_project_evals_folder():
     assert RESULTS_FOLDER.parts[-2:] == ("evals", "results")
 
 
+S = {"lift": "squat", "weight": 140, "unit": "kg", "reps": 5, "rpe": None}
+
+
 def write_lines(path, *cases):
     path.write_text("\n".join(json.dumps(c) for c in cases) + "\n\n", encoding="utf-8")
     return path
@@ -244,19 +269,26 @@ def write_lines(path, *cases):
 
 def test_load_cases_keeps_the_text_exactly(tmp_path):
     text = "  Sqaut 140kg x5 \u0939\u094b  "
-    path = write_lines(tmp_path / "c.jsonl", {"id": "1", "text": text, "expected": form(SQUAT)})
+    path = write_lines(tmp_path / "c.jsonl", {"id": "1", "type": "typo", "text": text, "sets": [S]})
     assert load_cases(path) == [Case("1", text, form(SQUAT))]
+
+
+def test_load_cases_keeps_other_exercises(tmp_path):
+    line = {"id": "1", "text": "x", "sets": [], "other_exercises": ["yoga"]}
+    [case] = load_cases(write_lines(tmp_path / "c.jsonl", line))
+    assert case.expected["other_exercises"] == ["yoga"]
 
 
 @pytest.mark.parametrize(
     "bad",
     [
         {"id": "2", "text": "x"},
-        {"id": "2", "text": "x", "expected": {"sets": "y"}},
-        {"id": "1", "text": "x", "expected": form()},  # id used twice
+        {"id": "2", "text": "x", "sets": "y"},
+        {"id": "2", "text": "x", "sets": [S | {"lift": "not_a_lift"}]},
+        {"id": "1", "text": "x", "sets": []},  # id used twice
     ],
 )
 def test_load_cases_reports_the_bad_line(tmp_path, bad):
-    good = {"id": "1", "text": "x", "expected": form()}
+    good = {"id": "1", "text": "x", "sets": []}
     with pytest.raises(ValueError, match="line 2"):
         load_cases(write_lines(tmp_path / "c.jsonl", good, bad))

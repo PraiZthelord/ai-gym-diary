@@ -9,7 +9,7 @@ from urllib.parse import urlsplit
 import pytest
 
 from gym_diary import llm
-from gym_diary.llm import ModelError, ask_json
+from gym_diary.llm import ModelError, ModelUnavailable, ask_json
 
 SCHEMA = {"type": "object", "properties": {"reps": {"type": "integer"}}, "required": ["reps"]}
 SECRET = "private words 12345"
@@ -134,21 +134,22 @@ def test_ollama_not_running(monkeypatch):
     port = server.server_port
     server.server_close()  # nothing listens on this port now
     monkeypatch.setattr(llm, "OLLAMA_URL", f"http://127.0.0.1:{port}")
-    with pytest.raises(ModelError, match="Is it running"):
+    with pytest.raises(ModelUnavailable, match="Is it running"):
         ask()
 
 
 def test_model_not_installed(ollama):
     ollama.replies["/api/show"] = (404, {"error": "not found"})
-    with pytest.raises(ModelError, match="ollama pull small:1b"):
+    with pytest.raises(ModelUnavailable, match="ollama pull small:1b"):
         ask(model="small:1b")
 
 
 def test_slow_model_times_out(ollama, monkeypatch):
     monkeypatch.setattr(llm, "TIMEOUT_SECONDS", 0.1)
     ollama.delay = 0.5
-    with pytest.raises(ModelError, match="did not answer within"):
+    with pytest.raises(ModelError, match="did not answer within") as error:
         ask()
+    assert type(error.value) is ModelError  # one slow note must not stop a scoring run
 
 
 def test_too_long_text_is_refused_before_sending(ollama):
@@ -162,7 +163,7 @@ def test_too_long_text_is_refused_before_sending(ollama):
 @pytest.mark.parametrize("code", [301, 302, 303, 307, 308])
 def test_redirects_are_refused(ollama, path, code):
     ollama.replies[path] = (code, {}, ("Location", f"{llm.OLLAMA_URL}/elsewhere"))
-    with pytest.raises(ModelError, match=f"code {code}"):
+    with pytest.raises(ModelUnavailable, match=f"code {code}"):
         ask()
     assert "/elsewhere" not in ollama.paths()
 

@@ -30,6 +30,10 @@ class ModelError(Exception):
     """The model could not give a usable answer. The message is safe to show and log."""
 
 
+class ModelUnavailable(ModelError):
+    """The model can't be asked at all, for example because Ollama is off."""
+
+
 class _RefuseRedirects(HTTPRedirectHandler):
     """Never follow a reply that points to another address."""
 
@@ -102,12 +106,12 @@ def _post(path: str, body: dict) -> dict:
     except HTTPError as exc:
         if exc.code == 404:
             model = body["model"]
-            raise ModelError(f"{model} is not installed. Run: ollama pull {model}") from None
-        raise ModelError(f"Ollama reported an error (code {exc.code})") from None
+            raise ModelUnavailable(f"{model} is not installed. Run: ollama pull {model}") from None
+        raise ModelUnavailable(f"Ollama reported an error (code {exc.code})") from None
     except TimeoutError:
         raise ModelError(f"the model did not answer within {TIMEOUT_SECONDS} seconds") from None
     except (OSError, HTTPException):
-        raise ModelError("can't reach Ollama. Is it running? Start the Ollama app.") from None
+        raise ModelUnavailable("can't reach Ollama. Is it running? Start the Ollama app.") from None
     except ValueError:
         raise ModelError("Ollama sent a reply that isn't valid JSON") from None
     if not isinstance(reply, dict):

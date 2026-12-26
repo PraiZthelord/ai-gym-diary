@@ -11,12 +11,13 @@ from dataclasses import asdict, dataclass, fields
 from datetime import datetime
 from pathlib import Path
 
-from gym_diary.entry import FormError, ReadNote, ReadSet, read_form
-from gym_diary.llm import ModelError
+from gym_diary.entry import FormError, LostLiftError, ReadSet, read_form
+from gym_diary.llm import ModelError, ModelUnavailable
+from gym_diary.names import is_in_note
 
 RESULTS_FOLDER = Path(__file__).resolve().parents[2] / "evals" / "results"
 
-_FIELDS = [f.name for f in fields(ReadSet)]
+_FIELDS = [f.name for f in fields(ReadSet) if f.compare]
 # Cost of leaving a set unpaired. Two unpaired sets cost more than one pair with every
 # field wrong, so a badly misread set isn't counted as one missed set plus one extra.
 _UNPAIRED = len(_FIELDS) / 2 + 0.5
@@ -38,8 +39,9 @@ class CaseResult:
     expected: dict
     answer: dict | None  # what the model returned, even if unusable; None if it returned nothing
     problem: str | None  # why the answer was unusable, or None if it was fine
-    exact: bool
+    exact: bool  # compares the sets only, not the other exercises
     invented: list[str]
+    lost: list[str]  # tracked lifts the model listed as other exercises
 
 
 @dataclass(frozen=True)
@@ -47,33 +49,46 @@ class Report:
     model: str
     prompt_version: str
     date: str
-    total: int
+    total: int  # notes scored, without the skipped ones
+    skipped: int
     exact: int
     no_answer: int
     invented_values: int
     notes_with_invented_values: int
+    lost_lifts: int
     cases: list[CaseResult]
 
     def summary(self) -> str:
         return (
             f"{self.model}, prompt {self.prompt_version}, {self.date}\n"
+            f"Notes skipped:   {self.skipped}\n"
             f"Exact matches:   {self.exact}/{self.total}\n"
             f"Invented values: {self.invented_values}, counted per set or exercise"
             f" (in {self.notes_with_invented_values}/{self.total} notes)\n"
-            f"No answer:       {self.no_answer}/{self.total}"
+            f"Unusable answers: {self.no_answer}/{self.total}\n"
+            f'Lifts lost as "other": {self.lost_lifts} (these answers count as unusable)'
         )
 
 
-def load_cases(path: str | Path) -> list[Case]:
-    """Read cases from a file with one JSON object per line, checking every answer."""
+def load_cases(path: str | Path, skip: Callable[[str], bool] = lambda text: False) -> list[Case]:
+    """Read notes from a file with one JSON object per line, checking every answer.
+
+    Each line has an id, a text, the right sets and maybe other_exercises.
+    Notes whose text makes skip() true are left out.
+    """
     cases = []
     for number, line in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), start=1):
         if not line.strip():
             continue
         try:
-            case = Case(**json.loads(line))
+            data = json.loads(line)
+            if skip(data["text"]):
+                continue
+            rows = [{"name": None, "set_count": 1} | row for row in data["sets"]]
+            others = data.get("other_exercises", [])
+            case = Case(data["id"], data["text"], {"sets": rows, "other_exercises": others})
             read_form(case.expected)
-        except (TypeError, ValueError) as exc:
+        except (KeyError, TypeError, ValueError) as exc:
             raise ValueError(f"line {number}: {exc}") from exc
         if any(case.id == other.id for other in cases):
             raise ValueError(f"line {number}: the id {case.id!r} is used twice")
@@ -88,19 +103,29 @@ def prompt_version(label: str, instructions: str, schema: dict) -> str:
 
 
 def score(
-    cases: list[Case], read: Callable[[str], dict], model: str, version: str, now: datetime
+    cases: list[Case],
+    read: Callable[[str], dict],
+    model: str,
+    version: str,
+    now: datetime,
+    skipped: int = 0,
 ) -> Report:
-    """Let read() fill in a form for each note, and compare it with the right answer."""
+    """Let read() fill in a form for each note, and compare it with the right answer.
+
+    skipped is how many notes were left out of the cases, to save it with the result.
+    """
     results = [_score_case(case, read) for case in cases]
     return Report(
         model=model,
         prompt_version=version,
         date=now.isoformat(timespec="seconds"),
         total=len(results),
+        skipped=skipped,
         exact=sum(r.exact for r in results),
         no_answer=sum(r.problem is not None for r in results),
         invented_values=sum(len(r.invented) for r in results),
         notes_with_invented_values=sum(bool(r.invented) for r in results),
+        lost_lifts=sum(len(r.lost) for r in results),
         cases=results,
     )
 
@@ -118,12 +143,7 @@ def save_report(report: Report, folder: str | Path = RESULTS_FOLDER) -> Path:
 
 def find_invented_exercises(text: str, got: list[str]) -> list[str]:
     """List the other exercises whose names aren't written in the note as whole words."""
-    note = _plain(text)
-    return [
-        f"other exercise: {n}, which isn't in the note"
-        for n in got
-        if not re.search(rf"(?<!\w){re.escape(_plain(n))}(?!\w)", note)
-    ]
+    return [f"other exercise: {n}, which isn't in the note" for n in got if not is_in_note(n, text)]
 
 
 def find_invented(text: str, expected: list[ReadSet], got: list[ReadSet]) -> list[str]:
@@ -155,18 +175,6 @@ def find_invented(text: str, expected: list[ReadSet], got: list[ReadSet]) -> lis
     return invented
 
 
-def _plain(text: str) -> str:
-    """Ignore capitals and extra spaces."""
-    return " ".join(text.casefold().split())
-
-
-def _same(expected: ReadNote, got: ReadNote) -> bool:
-    """Sets must match in order. Other exercises may come in any order."""
-    return expected.sets == got.sets and sorted(map(_plain, expected.other_exercises)) == sorted(
-        map(_plain, got.other_exercises)
-    )
-
-
 def _written_numbers(text: str) -> set[float]:
     numbers = {float(n) for n in re.findall(r"\d+(?:\.\d+)?", text)}
     # A comma can separate a list (5,3,1) or mark a decimal (102,5), so accept both.
@@ -188,18 +196,22 @@ def _without_right_sets(
 
 
 def _score_case(case: Case, read: Callable[[str], dict]) -> CaseResult:
-    expected = read_form(case.expected)
-    answer, problem, exact, invented = None, None, False, []
+    expected = read_form(case.expected).sets
+    answer, problem, exact, invented, lost = None, None, False, [], []
     try:
         answer = read(case.text)
         got = read_form(answer)
+    except ModelUnavailable:
+        raise  # says nothing about how well the model reads, so there is no score
     except (ModelError, FormError) as exc:
         problem = str(exc)
+        if isinstance(exc, LostLiftError):
+            lost = exc.names
     else:
-        exact = _same(expected, got)
-        invented = find_invented(case.text, expected.sets, got.sets)
+        exact = got.sets == expected
+        invented = find_invented(case.text, expected, got.sets)
         invented += find_invented_exercises(case.text, got.other_exercises)
-    return CaseResult(case.id, case.text, case.expected, answer, problem, exact, invented)
+    return CaseResult(case.id, case.text, case.expected, answer, problem, exact, invented, lost)
 
 
 def _pair_up(

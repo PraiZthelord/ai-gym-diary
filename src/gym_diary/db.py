@@ -3,17 +3,56 @@
 import sqlite3
 from pathlib import Path
 
-# The only list of lifts. To track another one, add it here: connect() adds it to diaries
-# that already exist. Each lift is listed once, under the body part it mainly trains.
+# The only list of lifts, each with the other names it goes by. To track another lift, add it
+# here: connect() adds it to diaries that already exist. Each lift is listed once, under the
+# body part it mainly trains. Capitals, spaces, hyphens and plurals don't matter in names.
 LIFTS_BY_BODY_PART = {
-    "chest": ("bench", "incline_bench", "chest_fly"),
-    "back": ("deadlift", "barbell_row", "lat_pulldown"),
-    "shoulders": ("overhead_press", "lateral_raise", "rear_delt_fly"),
-    "biceps": ("barbell_curl", "hammer_curl", "preacher_curl"),
-    "triceps": ("close_grip_bench", "triceps_pushdown", "skull_crusher"),
-    "quads": ("squat", "leg_press", "leg_extension"),
-    "hamstrings": ("romanian_deadlift", "leg_curl", "good_morning"),
-    "glutes": ("hip_thrust", "bulgarian_split_squat", "cable_kickback"),
+    "chest": {
+        "bench": (
+            "bench press",
+            "flat bench",
+            "flat bench press",
+            "barbell bench",
+            "barbell bench press",
+        ),
+        "incline_bench": ("incline bench press", "incline barbell bench press"),
+        "chest_fly": ("pec fly", "pec deck"),
+    },
+    "back": {
+        "deadlift": ("DL", "conventional deadlift", "barbell deadlift"),
+        "barbell_row": ("BB row", "bent over row", "bent over barbell row"),
+        "lat_pulldown": ("lat pull",),
+    },
+    "shoulders": {
+        "overhead_press": ("OHP", "military press", "strict press", "barbell overhead press"),
+        "lateral_raise": ("lat raise", "side raise", "side lateral raise"),
+        "rear_delt_fly": ("rear delt raise", "reverse fly", "reverse pec deck"),
+    },
+    "biceps": {
+        "barbell_curl": ("BB curl",),
+        "hammer_curl": ("dumbbell hammer curl",),
+        "preacher_curl": ("EZ bar preacher curl",),
+    },
+    "triceps": {
+        "close_grip_bench": ("close grip bench press", "CGBP"),
+        "triceps_pushdown": ("tricep pushdown", "pushdown", "rope pushdown"),
+        "skull_crusher": ("lying triceps extension", "lying tricep extension"),
+    },
+    "quads": {
+        "squat": ("back squat", "barbell squat", "low bar squat", "high bar squat"),
+        "leg_press": (),
+        "leg_extension": ("quad extension",),
+    },
+    "hamstrings": {
+        "romanian_deadlift": ("RDL", "romanian", "romanian DL"),
+        "leg_curl": ("hamstring curl", "lying leg curl", "seated leg curl"),
+        "good_morning": (),
+    },
+    "glutes": {
+        "hip_thrust": ("barbell hip thrust", "hip thruster"),
+        "bulgarian_split_squat": ("bulgarian", "bulgarian squat", "BSS"),
+        "cable_kickback": ("glute kickback",),
+    },
 }
 LIFTS = tuple(lift for lifts in LIFTS_BY_BODY_PART.values() for lift in lifts)
 
