@@ -55,7 +55,7 @@ def test_score_is_saved_only_when_asked(fake_model, capsys):
     saved = json.loads(path.read_text(encoding="utf-8"))
     # Only the note without any exercise is right with an empty form.
     assert (saved["exact"], saved["total"], saved["skipped"]) == (1, 30, 0)
-    assert saved["prompt_version"].startswith("v2-")
+    assert saved["prompt_version"].startswith("v3-")
     assert saved["model"] == practice.DEFAULT_MODEL
     assert saved["date"]
     printed = capsys.readouterr().out
