@@ -163,7 +163,8 @@ class SetToConfirm:
     reps: int | None
     rpe: float | None
     lift_question: str | None  # "please check": the set can't be saved until it's answered
-    unit_message: str | None  # shown to the user, or None if the note gives the unit
+    kg_assumed: bool  # True if the weight has no unit in the note, so the user is told
+    name: str | None  # what the note calls the lift
 
 
 def prepare_to_confirm(note: str, sets: list[ReadSet]) -> list[SetToConfirm]:
@@ -176,11 +177,9 @@ def prepare_to_confirm(note: str, sets: list[ReadSet]) -> list[SetToConfirm]:
         raise ValueError("The diary only takes kg. Please write the weights in kg.")
     prepared = []
     for s in sets:
-        message = None
-        if s.weight is not None and not _KG.search(note):
-            message = f"The note has no unit for {s.weight:g}, so kg is assumed."
+        kg_assumed = s.weight is not None and not _KG.search(note)
         question = _lift_question(note, s)
-        prepared.append(SetToConfirm(s.lift, s.weight, s.reps, s.rpe, question, message))
+        prepared.append(SetToConfirm(s.lift, s.weight, s.reps, s.rpe, question, kg_assumed, s.name))
     return prepared
 
 

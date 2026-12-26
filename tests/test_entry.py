@@ -139,10 +139,7 @@ def test_sets_with_missing_numbers_are_not_saved(missing):
 def test_user_is_told_when_kg_is_assumed(note, assumed):
     [prepared] = prepare_to_confirm(note, [ReadSet("squat", 100, 5, 8)])
     assert (prepared.lift, prepared.weight_kg, prepared.reps, prepared.rpe) == ("squat", 100, 5, 8)
-    if assumed:
-        assert prepared.unit_message == "The note has no unit for 100, so kg is assumed."
-    else:
-        assert prepared.unit_message is None
+    assert prepared.kg_assumed is assumed
 
 
 @pytest.mark.parametrize(
@@ -170,9 +167,9 @@ def test_words_that_only_look_like_pounds_are_fine(note):
     assert not mentions_pounds(note)
 
 
-def test_missing_weight_stays_missing_without_a_unit_message():
+def test_missing_weight_stays_missing_and_assumes_no_unit():
     [prepared] = prepare_to_confirm("", [ReadSet("squat", None, 5, None)])
-    assert (prepared.weight_kg, prepared.unit_message) == (None, None)
+    assert (prepared.weight_kg, prepared.kg_assumed) == (None, False)
 
 
 def test_untracked_variations_of_a_lift_are_other_exercises():
@@ -250,3 +247,9 @@ def test_schema_allows_missing_everywhere_and_requires_every_field():
     items = FORM_SCHEMA["properties"]["sets"]["items"]
     assert set(items["required"]) == set(items["properties"]) == set(row())
     assert all({"type": "null"} in field["anyOf"] for field in items["properties"].values())
+
+
+@pytest.mark.parametrize("name", ["bech pres", None])
+def test_written_name_is_kept_for_the_user_to_see(name):
+    [prepared] = prepare_to_confirm("bech pres 80kg x5", [ReadSet("bench", 80, 5, None, name)])
+    assert prepared.name == name
