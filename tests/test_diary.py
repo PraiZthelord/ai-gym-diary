@@ -79,6 +79,12 @@ def test_bad_set_saves_nothing(conn):
     add_session(conn, "2025-01-06", [SQUAT])
 
 
+def test_untracked_lift_gives_clear_error_and_saves_nothing(conn):
+    with pytest.raises(ValueError, match="set 2 is invalid: unknown lift"):
+        add_session(conn, "2025-01-06", [SQUAT, SetEntry("not_a_lift", 50, 10)])
+    assert count(conn, "sessions") == 0
+
+
 def test_duplicate_date_keeps_first_session(conn):
     sid = add_session(conn, "2025-01-06", [SQUAT], "first")
     before = get_session(conn, sid)

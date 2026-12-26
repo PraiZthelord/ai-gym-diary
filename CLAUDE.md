@@ -15,8 +15,14 @@
 - Show me each agent's verdict word for word.
 
 ## Project plan
-Goal: a private training diary for squat, bench and deadlift that I can
-talk to, with honest time-to-goal estimates.
+Goal: a private training diary that I can talk to, with honest
+time-to-goal estimates for squat, bench and deadlift.
+
+Lifts: at least 3 per body part, listed only in src/gym_diary/db.py.
+- Never count one lift as another: Romanian deadlift is not deadlift,
+  and leg press, incline bench and close-grip bench are not bench.
+- Other exercises: save no lift, keep them in the note, and tell me when
+  I confirm the entry.
 
 Rules: free local models only (Ollama, RTX 3060 12 GB). Real user data
 stays on my computer and out of git and logs. The public demo uses a
@@ -28,7 +34,8 @@ Parts, in order:
 2. Type a session normally -> clean entry, which I confirm before saving
 3. Ask my diary: SQL for numbers, search for notes, cites the entries
    used, says "I don't know" when the answer isn't there
-4. Time to goal: a range, not one date, learned from OpenPowerlifting
+4. Time to goal, for squat, bench and deadlift only: a range, not one
+   date, learned from OpenPowerlifting
    (remove names), tested on hidden lifters, with an accuracy page
 5. FastAPI, Docker, demo and README
 Later: explain why an estimate changed; suggest a better goal.

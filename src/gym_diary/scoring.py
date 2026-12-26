@@ -11,7 +11,7 @@ from dataclasses import asdict, dataclass, fields
 from datetime import datetime
 from pathlib import Path
 
-from gym_diary.entry import FormError, ReadSet, read_form
+from gym_diary.entry import FormError, ReadNote, ReadSet, read_form
 from gym_diary.llm import ModelError
 
 RESULTS_FOLDER = Path(__file__).resolve().parents[2] / "evals" / "results"
@@ -58,7 +58,7 @@ class Report:
         return (
             f"{self.model}, prompt {self.prompt_version}, {self.date}\n"
             f"Exact matches:   {self.exact}/{self.total}\n"
-            f"Invented values: {self.invented_values}, counted per set"
+            f"Invented values: {self.invented_values}, counted per set or exercise"
             f" (in {self.notes_with_invented_values}/{self.total} notes)\n"
             f"No answer:       {self.no_answer}/{self.total}"
         )
@@ -116,8 +116,18 @@ def save_report(report: Report, folder: str | Path = RESULTS_FOLDER) -> Path:
     return path
 
 
+def find_invented_exercises(text: str, got: list[str]) -> list[str]:
+    """List the other exercises whose names aren't written in the note as whole words."""
+    note = _plain(text)
+    return [
+        f"other exercise: {n}, which isn't in the note"
+        for n in got
+        if not re.search(rf"(?<!\w){re.escape(_plain(n))}(?!\w)", note)
+    ]
+
+
 def find_invented(text: str, expected: list[ReadSet], got: list[ReadSet]) -> list[str]:
-    """List what the model made up. Three things count, once per set:
+    """List what the model made up in the sets. Three things count, once per set:
 
     - a value where the note doesn't say one
     - a wrong number that isn't written in the note
@@ -143,6 +153,18 @@ def find_invented(text: str, expected: list[ReadSet], got: list[ReadSet]) -> lis
             elif not isinstance(have, str) and have not in written:
                 invented.append(f"{field}: {have}, which isn't in the note")
     return invented
+
+
+def _plain(text: str) -> str:
+    """Ignore capitals and extra spaces."""
+    return " ".join(text.casefold().split())
+
+
+def _same(expected: ReadNote, got: ReadNote) -> bool:
+    """Sets must match in order. Other exercises may come in any order."""
+    return expected.sets == got.sets and sorted(map(_plain, expected.other_exercises)) == sorted(
+        map(_plain, got.other_exercises)
+    )
 
 
 def _written_numbers(text: str) -> set[float]:
@@ -174,8 +196,9 @@ def _score_case(case: Case, read: Callable[[str], dict]) -> CaseResult:
     except (ModelError, FormError) as exc:
         problem = str(exc)
     else:
-        exact = got == expected
-        invented = find_invented(case.text, expected, got)
+        exact = _same(expected, got)
+        invented = find_invented(case.text, expected.sets, got.sets)
+        invented += find_invented_exercises(case.text, got.other_exercises)
     return CaseResult(case.id, case.text, case.expected, answer, problem, exact, invented)
 
 

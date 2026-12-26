@@ -64,6 +64,18 @@ def test_lifts_improve_but_not_every_time(demo_path, lift):
     assert all(kg % 2.5 == 0 for kg in tops)
 
 
+@pytest.mark.parametrize("lift", demo.PROGRESS)
+def test_every_demo_lift_is_trained_and_improves(demo_path, lift):
+    sessions, _ = read(demo_path)
+    weights = [e.weight_kg for s in sessions for e in s.sets if e.lift == lift]
+    assert weights[-1] > weights[0]
+
+
+def test_demo_has_three_lifts_for_every_body_part():
+    for lifts in db.LIFTS_BY_BODY_PART.values():
+        assert len(set(lifts) & set(demo.PROGRESS)) >= 3
+
+
 def test_demo_is_labelled_fake_and_normal_diary_is_not(demo_path, tmp_path):
     assert read(demo_path)[1] is True
     assert read(tmp_path / "normal.db")[1] is False

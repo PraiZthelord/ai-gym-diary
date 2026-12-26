@@ -71,6 +71,7 @@ def test_bad_dates_rejected(conn, bad):
     [
         {"lift": "curl"},
         {"lift": "Squat"},
+        {"lift": None},
         {"kg": 0},
         {"kg": -20},
         {"reps": 0},
@@ -91,6 +92,35 @@ def test_invalid_sets_rejected(conn, kwargs):
     sid = add_session(conn)
     with pytest.raises(sqlite3.IntegrityError):
         add_set(conn, sid, **kwargs)
+
+
+@pytest.mark.parametrize("part", db.LIFTS_BY_BODY_PART)
+def test_every_body_part_has_three_lifts_that_can_be_saved(conn, part):
+    lifts = db.LIFTS_BY_BODY_PART[part]
+    assert len(set(lifts)) >= 3
+    sid = add_session(conn)
+    for number, lift in enumerate(lifts, start=1):
+        add_set(conn, sid, number, lift=lift)
+
+
+def test_no_lift_is_listed_twice():
+    assert len(set(db.LIFTS)) == len(db.LIFTS)
+
+
+def test_new_lift_in_the_list_works_in_an_existing_diary(tmp_path, monkeypatch):
+    path = tmp_path / "d.db"
+    old = db.connect(path)
+    add_set(old, add_session(old))
+    old.commit()
+    old.close()
+    monkeypatch.setattr(db, "LIFTS", (*db.LIFTS, "made_up_lift"))
+    new = db.connect(path)
+    add_set(new, 1, 2, lift="made_up_lift")
+    assert [r["lift"] for r in new.execute("SELECT lift FROM sets ORDER BY set_number")] == [
+        "squat",
+        "made_up_lift",
+    ]
+    new.close()
 
 
 def test_boundary_rpe_values_accepted(conn):

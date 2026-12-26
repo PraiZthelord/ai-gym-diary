@@ -11,6 +11,8 @@ from http.client import HTTPException
 from urllib.error import HTTPError
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
+from gym_diary.db import LIFTS
+
 OLLAMA_URL = "http://127.0.0.1:11434"  # this computer, never a setting
 DEFAULT_MODEL = "qwen3-vl:8b"
 TIMEOUT_SECONDS = 120  # the first call also loads the model
@@ -118,7 +120,7 @@ def _check() -> None:
     schema = {
         "type": "object",
         "properties": {
-            "lift": {"type": "string", "enum": ["squat", "bench", "deadlift"]},
+            "lift": {"type": "string", "enum": list(LIFTS)},
             "weight_kg": {"type": "number"},
             "reps": {"type": "integer"},
         },

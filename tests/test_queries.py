@@ -81,6 +81,24 @@ def test_date_ranges(conn, start, end, sets, days):
     assert count_training_days(conn, start, end) == days
 
 
+@pytest.mark.parametrize(
+    ("lift", "similar"),
+    [
+        ("deadlift", ["romanian_deadlift"]),
+        ("bench", ["leg_press", "incline_bench", "close_grip_bench"]),
+        ("squat", ["bulgarian_split_squat"]),
+    ],
+)
+def test_similar_lifts_are_never_mixed_up(empty, lift, similar):
+    # The similar lifts are heavier, so mixing them up would change the best set.
+    entries = [SetEntry(lift, 100, 5), *(SetEntry(name, 200, 5) for name in similar)]
+    add_session(empty, "2025-03-01", entries)
+    assert best_set(empty, lift).weight_kg == 100
+    assert [s.lift for s in lift_history(empty, lift)] == [lift]
+    for name in similar:
+        assert [s.lift for s in lift_history(empty, name)] == [name]
+
+
 def test_no_data_is_a_clear_answer(empty, conn):
     assert best_set(conn, "deadlift") is None
     assert lift_history(conn, "deadlift") == []

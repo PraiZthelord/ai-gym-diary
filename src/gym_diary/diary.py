@@ -4,6 +4,8 @@ import sqlite3
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from gym_diary.db import LIFTS
+
 
 @dataclass(frozen=True)
 class SetEntry:
@@ -53,6 +55,8 @@ def add_session(
                     (session_id, number, entry.lift, entry.weight_kg, entry.reps, entry.rpe),
                 )
             except sqlite3.IntegrityError as exc:
+                if entry.lift not in LIFTS:
+                    raise ValueError(f"set {number} is invalid: unknown lift") from exc
                 raise ValueError(f"set {number} is invalid: {exc}") from exc
     return session_id
 

@@ -29,7 +29,8 @@ _SET_FIELDS = {
     "rpe": _or_missing({"type": "number"}),
 }
 
-# "sets" is an empty list when the note has no squat, bench or deadlift.
+# "sets" only holds lifts the diary tracks. "other_exercises" names the rest in the note's own
+# words, so the user can be told they won't be saved as lifts. Either list can be empty.
 FORM_SCHEMA = {
     "type": "object",
     "properties": {
@@ -41,9 +42,10 @@ FORM_SCHEMA = {
                 "required": list(_SET_FIELDS),
                 "additionalProperties": False,
             },
-        }
+        },
+        "other_exercises": {"type": "array", "items": {"type": "string"}},
     },
-    "required": ["sets"],
+    "required": ["sets", "other_exercises"],
     "additionalProperties": False,
 }
 
@@ -70,13 +72,31 @@ class ReadSet:
         return self.weight if self.unit == "kg" else round(self.weight * KG_PER_LB, 2)
 
 
-def read_form(form: dict) -> list[ReadSet]:
-    """Turn a filled-in form into sets, one per set done.
+@dataclass(frozen=True)
+class ReadNote:
+    """What a note says: sets of tracked lifts, and exercises the diary doesn't track."""
+
+    sets: list[ReadSet]
+    other_exercises: list[str]
+
+
+def read_form(form: dict) -> ReadNote:
+    """Turn a filled-in form into sets, one per set done, and the names of other exercises.
 
     A set_count of 3 gives three equal sets. If it's missing, the note described one set.
     """
-    if not isinstance(form, dict) or set(form) != {"sets"} or not isinstance(form["sets"], list):
-        raise FormError('the form must have one field, "sets", holding a list')
+    if (
+        not isinstance(form, dict)
+        or set(form) != {"sets", "other_exercises"}
+        or not all(isinstance(value, list) for value in form.values())
+    ):
+        raise FormError('the form must have two lists, "sets" and "other_exercises"')
+    others = form["other_exercises"]
+    if not all(isinstance(name, str) and name.strip() for name in others):
+        raise FormError("every other exercise must be a name")
+    # Otherwise the sets of a tracked lift could be lost without anyone noticing.
+    if any(_is_tracked(name) for name in others):
+        raise FormError("a lift the diary tracks is listed as another exercise")
     sets = []
     for number, row in enumerate(form["sets"], start=1):
         if not isinstance(row, dict) or set(row) != set(_SET_FIELDS):
@@ -94,7 +114,19 @@ def read_form(form: dict) -> list[ReadSet]:
             rpe=_read_number(row, "rpe", number),
         )
         sets.extend([read_set] * count)
-    return sets
+    return ReadNote(sets, [name.strip() for name in others])
+
+
+def _is_tracked(name: str) -> bool:
+    """True for a tracked lift or its plural, ignoring capitals, hyphens and extra spaces.
+
+    Other names for a lift, such as "RDL", are not recognised.
+    """
+    name = "_".join(name.casefold().replace("-", " ").replace("_", " ").split())
+    singulars = {name, name.removesuffix("s"), name.removesuffix("es")}
+    if name.endswith("ies"):
+        singulars.add(name.removesuffix("ies") + "y")
+    return not singulars.isdisjoint(LIFTS)
 
 
 def _read_choice(row: dict, field: str, number: int, allowed: tuple[str, ...]) -> str | None:

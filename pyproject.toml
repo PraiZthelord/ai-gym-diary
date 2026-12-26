@@ -1,7 +1,7 @@
 [project]
 name = "gym-diary"
 version = "0.1.0"
-description = "A private training diary for squat, bench and deadlift."
+description = "A private training diary for strength training."
 requires-python = ">=3.11"
 dependencies = []
 

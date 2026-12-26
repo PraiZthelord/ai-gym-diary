@@ -21,7 +21,32 @@ BAD_DAY_CHANCE = 0.12
 NO_RPE_CHANCE = 0.2
 
 # Working weight in kg in the first and last week.
-PROGRESS = {"squat": (120, 135), "bench": (80, 87.5), "deadlift": (150, 170)}
+PROGRESS = {
+    "squat": (120, 135),
+    "bench": (80, 87.5),
+    "deadlift": (150, 170),
+    "incline_bench": (60, 67.5),
+    "chest_fly": (30, 40),
+    "barbell_row": (70, 80),
+    "lat_pulldown": (60, 70),
+    "overhead_press": (45, 52.5),
+    "lateral_raise": (7.5, 12.5),
+    "rear_delt_fly": (20, 27.5),
+    "barbell_curl": (30, 37.5),
+    "hammer_curl": (12.5, 17.5),
+    "preacher_curl": (25, 32.5),
+    "close_grip_bench": (65, 72.5),
+    "triceps_pushdown": (25, 35),
+    "skull_crusher": (25, 32.5),
+    "leg_press": (180, 220),
+    "leg_extension": (50, 65),
+    "romanian_deadlift": (100, 115),
+    "leg_curl": (40, 50),
+    "good_morning": (40, 50),
+    "hip_thrust": (110, 140),
+    "bulgarian_split_squat": (30, 40),
+    "cable_kickback": (10, 17.5),
+}
 
 # Days after Monday -> (lift, sets, reps, share of the working weight)
 TRAINING_DAYS = {
@@ -29,6 +54,23 @@ TRAINING_DAYS = {
     2: [("deadlift", 3, 3, 1.0), ("bench", 3, 8, 0.85)],
     4: [("squat", 3, 3, 1.05), ("bench", 3, 3, 1.05)],
 }
+
+# Days after Monday -> extra lifts in odd weeks, extra lifts in even weeks
+EXTRA_LIFTS = {
+    0: (
+        ("barbell_row", "leg_extension", "lateral_raise", "barbell_curl"),
+        ("leg_press", "chest_fly", "rear_delt_fly", "hammer_curl"),
+    ),
+    2: (
+        ("overhead_press", "lat_pulldown", "triceps_pushdown"),
+        ("incline_bench", "leg_curl", "preacher_curl"),
+    ),
+    4: (
+        ("romanian_deadlift", "close_grip_bench", "cable_kickback"),
+        ("hip_thrust", "bulgarian_split_squat", "good_morning", "skull_crusher"),
+    ),
+}
+EXTRA_SETS, EXTRA_REPS = 2, 10
 
 # (week, days after Monday)
 MISSED = {(4, 2), (10, 4)}
@@ -96,7 +138,9 @@ def build_demo(path: str | Path = FAKE_DB_PATH) -> int:
 
 def _training_sets(rng: random.Random, week: int, day: int, bad_day: bool) -> list[SetEntry]:
     sets = []
-    for lift, set_count, reps, share in TRAINING_DAYS[day]:
+    extras = EXTRA_LIFTS[day][(week - 1) % 2]
+    plan = TRAINING_DAYS[day] + [(lift, EXTRA_SETS, EXTRA_REPS, 1.0) for lift in extras]
+    for lift, set_count, reps, share in plan:
         first, last = PROGRESS[lift]
         weight = (first + (last - first) * (week - 1) / (WEEKS - 1)) * share
         effort = 8.0

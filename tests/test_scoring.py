@@ -11,6 +11,7 @@ from gym_diary.scoring import (
     RESULTS_FOLDER,
     Case,
     find_invented,
+    find_invented_exercises,
     load_cases,
     prompt_version,
     save_report,
@@ -20,9 +21,10 @@ from gym_diary.scoring import (
 NOW = datetime(2026, 1, 2, 3, 4, 5)
 
 
-def form(*rows):
+def form(*rows, others=()):
     names = ["lift", "weight", "unit", "reps", "set_count", "rpe"]
-    return {"sets": [dict(zip(names, r, strict=True)) for r in rows]}
+    sets = [dict(zip(names, r, strict=True)) for r in rows]
+    return {"sets": sets, "other_exercises": list(others)}
 
 
 SQUAT = ("squat", 140, "kg", 5, 1, None)
@@ -52,6 +54,33 @@ def test_no_lift_is_right_when_the_list_is_empty():
     assert counts(run(form(), form())) == (1, 0, 0)
 
 
+def test_other_exercises_must_match_but_order_and_capitals_do_not_matter():
+    text = "squat 140 kg 5, fake moves, Yoga"
+    right = form(SQUAT, others=["fake moves", "Yoga"])
+    assert counts(run(right, form(SQUAT, others=["yoga", "Fake  moves"]), text)) == (1, 0, 0)
+    assert counts(run(right, form(SQUAT, others=["yoga"]), text)) == (0, 0, 0)
+    assert counts(run(right, form(SQUAT), text)) == (0, 0, 0)
+    made_up = form(SQUAT, others=["fake moves", "Yoga", "juggling"])
+    assert counts(run(right, made_up, text)) == (0, 1, 0)
+
+
+@pytest.mark.parametrize(
+    ("name", "made_up"),
+    [("Calf raises", 0), ("planks", 0), ("s", 1), ("plank", 1), ("alf raises", 1), ("dips", 1)],
+)
+def test_other_exercise_must_be_whole_words_from_the_note(name, made_up):
+    text = "did calf  raises, planks."
+    assert len(find_invented_exercises(text, [name])) == made_up
+
+
+@pytest.mark.parametrize(
+    ("lift", "similar"), [("romanian_deadlift", "deadlift"), ("leg_press", "bench")]
+)
+def test_reading_a_similar_lift_is_not_exact(lift, similar):
+    right, wrong = (form((name, 100, "kg", 8, 1, None)) for name in (lift, similar))
+    assert counts(run(right, wrong, text=f"{lift} 100 kg 8")) == (0, 0, 0)
+
+
 def test_grouped_and_separate_sets_are_the_same_answer():
     grouped = form(("squat", 140, "kg", 5, 3, None))
     assert counts(run(grouped, form(SQUAT, SQUAT, SQUAT))) == (1, 0, 0)
@@ -61,6 +90,7 @@ def test_grouped_and_separate_sets_are_the_same_answer():
     "wrong",
     [
         ("bench", 140, "kg", 5, 1, None),
+        ("bulgarian_split_squat", 140, "kg", 5, 1, None),
         ("squat", 5, "kg", 5, 1, None),
         ("squat", 140, "lb", 5, 1, None),
         ("squat", 140, "kg", 140, 1, None),
@@ -173,7 +203,7 @@ def test_totals_over_several_notes():
     assert report.summary().splitlines() == [
         "m:1b, prompt v1-abc, 2026-01-02T03:04:05",
         "Exact matches:   2/4",
-        "Invented values: 2, counted per set (in 1/4 notes)",
+        "Invented values: 2, counted per set or exercise (in 1/4 notes)",
         "No answer:       1/4",
     ]
 

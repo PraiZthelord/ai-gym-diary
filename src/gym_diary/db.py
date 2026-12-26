@@ -3,7 +3,19 @@
 import sqlite3
 from pathlib import Path
 
-LIFTS = ("squat", "bench", "deadlift")
+# The only list of lifts. To track another one, add it here: connect() adds it to diaries
+# that already exist. Each lift is listed once, under the body part it mainly trains.
+LIFTS_BY_BODY_PART = {
+    "chest": ("bench", "incline_bench", "chest_fly"),
+    "back": ("deadlift", "barbell_row", "lat_pulldown"),
+    "shoulders": ("overhead_press", "lateral_raise", "rear_delt_fly"),
+    "biceps": ("barbell_curl", "hammer_curl", "preacher_curl"),
+    "triceps": ("close_grip_bench", "triceps_pushdown", "skull_crusher"),
+    "quads": ("squat", "leg_press", "leg_extension"),
+    "hamstrings": ("romanian_deadlift", "leg_curl", "good_morning"),
+    "glutes": ("hip_thrust", "bulgarian_split_squat", "cable_kickback"),
+}
+LIFTS = tuple(lift for lifts in LIFTS_BY_BODY_PART.values() for lift in lifts)
 
 # Real diary lives here. This folder is ignored by git.
 DEFAULT_DB_PATH = Path(__file__).resolve().parents[2] / "data" / "private" / "diary.db"
@@ -17,12 +29,17 @@ CREATE TABLE IF NOT EXISTS sessions (
     notes        TEXT NOT NULL DEFAULT ''
 );
 
+-- The lifts a set may use, filled in from LIFTS.
+CREATE TABLE IF NOT EXISTS lifts (
+    name TEXT PRIMARY KEY NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS sets (
     id         INTEGER PRIMARY KEY,
     session_id INTEGER NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
     set_number INTEGER NOT NULL
                CHECK (typeof(set_number) = 'integer' AND set_number >= 1),
-    lift       TEXT NOT NULL CHECK (lift IN ('squat', 'bench', 'deadlift')),
+    lift       TEXT NOT NULL REFERENCES lifts(name),
     weight_kg  REAL NOT NULL
                CHECK (typeof(weight_kg) IN ('real', 'integer')
                       AND weight_kg > 0 AND weight_kg < 1e6),
@@ -57,6 +74,8 @@ def connect(path: str | Path = DEFAULT_DB_PATH) -> sqlite3.Connection:
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     conn.executescript(SCHEMA)
+    with conn:
+        conn.executemany("INSERT OR IGNORE INTO lifts (name) VALUES (?)", [(n,) for n in LIFTS])
     return conn
 
 
