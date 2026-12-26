@@ -36,29 +36,72 @@ def add_session(
     and ValueError is raised.
     """
     with conn:  # commits on success, rolls back on any error
-        try:
-            session_id = conn.execute(
-                "INSERT INTO sessions (session_date, notes) VALUES (?, ?)", (date, notes)
-            ).lastrowid
-        except sqlite3.IntegrityError as exc:
-            if exc.sqlite_errorname == "SQLITE_CONSTRAINT_UNIQUE":
-                raise ValueError(f"a session already exists for {date}") from exc
-            if exc.sqlite_errorname == "SQLITE_CONSTRAINT_CHECK":
-                raise ValueError("date must be a real date written as YYYY-MM-DD") from exc
-            raise ValueError(f"session is invalid: {exc}") from exc
-
-        for number, entry in enumerate(sets, start=1):
-            try:
-                conn.execute(
-                    "INSERT INTO sets (session_id, set_number, lift, weight_kg, reps, rpe)"
-                    " VALUES (?, ?, ?, ?, ?, ?)",
-                    (session_id, number, entry.lift, entry.weight_kg, entry.reps, entry.rpe),
-                )
-            except sqlite3.IntegrityError as exc:
-                if entry.lift not in LIFTS:
-                    raise ValueError(f"set {number} is invalid: unknown lift") from exc
-                raise ValueError(f"set {number} is invalid: {exc}") from exc
+        session_id = _insert_session(conn, date, notes)
+        _insert_sets(conn, session_id, sets)
     return session_id
+
+
+def add_to_day(
+    conn: sqlite3.Connection, date: str, sets: Sequence[SetEntry], notes: str = ""
+) -> int:
+    """Save sets and a note on a day, keeping anything already there. Return the session id.
+
+    If the day has a session, new sets are numbered after its last set and the note goes on
+    a new line below its note. If anything is invalid, nothing changes and ValueError is raised.
+    """
+    with conn:  # commits on success, rolls back on any error
+        row = conn.execute("SELECT id FROM sessions WHERE session_date = ?", (date,)).fetchone()
+        if row is None:
+            session_id = _insert_session(conn, date, notes)
+        else:
+            session_id = row["id"]
+            _append_note(conn, session_id, notes)
+        _insert_sets(conn, session_id, sets)
+    return session_id
+
+
+def _insert_session(conn: sqlite3.Connection, date: str, notes: str) -> int:
+    try:
+        return conn.execute(
+            "INSERT INTO sessions (session_date, notes) VALUES (?, ?)", (date, notes)
+        ).lastrowid
+    except sqlite3.IntegrityError as exc:
+        if exc.sqlite_errorname == "SQLITE_CONSTRAINT_UNIQUE":
+            raise ValueError(f"a session already exists for {date}") from exc
+        if exc.sqlite_errorname == "SQLITE_CONSTRAINT_CHECK":
+            raise ValueError("date must be a real date written as YYYY-MM-DD") from exc
+        raise ValueError(f"session is invalid: {exc}") from exc
+
+
+def _append_note(conn: sqlite3.Connection, session_id: int, notes: str) -> None:
+    """Put a note below the session's own, with a line break only if both have text."""
+    try:
+        conn.execute(
+            "UPDATE sessions SET notes = notes"
+            " || CASE WHEN notes = '' OR :new = '' THEN '' ELSE char(10) END || :new"
+            " WHERE id = :id",
+            {"new": notes, "id": session_id},
+        )
+    except sqlite3.IntegrityError as exc:
+        raise ValueError(f"session is invalid: {exc}") from exc
+
+
+def _insert_sets(conn: sqlite3.Connection, session_id: int, sets: Sequence[SetEntry]) -> None:
+    """Add sets after the session's last set. Errors count from the first set given."""
+    last = conn.execute(
+        "SELECT COALESCE(MAX(set_number), 0) FROM sets WHERE session_id = ?", (session_id,)
+    ).fetchone()[0]
+    for number, entry in enumerate(sets, start=1):
+        try:
+            conn.execute(
+                "INSERT INTO sets (session_id, set_number, lift, weight_kg, reps, rpe)"
+                " VALUES (?, ?, ?, ?, ?, ?)",
+                (session_id, last + number, entry.lift, entry.weight_kg, entry.reps, entry.rpe),
+            )
+        except sqlite3.IntegrityError as exc:
+            if entry.lift not in LIFTS:
+                raise ValueError(f"set {number} is invalid: unknown lift") from exc
+            raise ValueError(f"set {number} is invalid: {exc}") from exc
 
 
 def get_session(conn: sqlite3.Connection, session_id: int) -> Session | None:
