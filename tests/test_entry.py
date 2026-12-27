@@ -253,3 +253,10 @@ def test_schema_allows_missing_everywhere_and_requires_every_field():
 def test_written_name_is_kept_for_the_user_to_see(name):
     [prepared] = prepare_to_confirm("bech pres 80kg x5", [ReadSet("bench", 80, 5, None, name)])
     assert prepared.name == name
+
+
+@pytest.mark.parametrize("name", ["bench press", "", "  "])
+def test_name_that_is_not_in_the_note_is_dropped(name):
+    [prepared] = prepare_to_confirm("bech pres 80kg x5", [ReadSet("bench", 80, 5, None, name)])
+    assert prepared.name is None
+    assert prepared.lift_question == "Is this bench?"

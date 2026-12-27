@@ -2,8 +2,8 @@ import json
 
 import pytest
 
-from gym_diary.add import describe
-from gym_diary.entry import ReadSet, prepare_to_confirm, read_form
+from gym_diary.add import ask_about_sets, describe
+from gym_diary.entry import ReadSet, prepare_to_confirm, read_form, sets_to_save
 from gym_diary.scoring import RESULTS_FOLDER
 
 # What the model really answered for the made-up practice notes, so no test needs Ollama.
@@ -105,3 +105,130 @@ def test_note_is_shown_exactly_but_names_stay_on_one_line():
         f"Your note: {note}\n\n1. 'bech pres' (bench?), 80 kg, 5 reps\n\n"
         "Other exercises (they stay only in your note): planks and dips, abs"
     )
+
+
+def test_words_that_are_not_in_the_note_are_not_quoted():
+    shown = screen("bech pres 80kg x5", ReadSet("bench", 80, 5, None, "bench press"))
+    assert shown.endswith("1. bench?, 80 kg, 5 reps")
+
+
+def test_one_rep_is_singular():
+    assert screen("squat 140kg x1", ReadSet("squat", 140, 1, None, "squat")).endswith(" 1 rep")
+
+
+def answer_questions(note, sets, answers, others=()):
+    """Answer with a script. Every answer must be used, and no extra question asked."""
+    left, asked, shown = list(answers), [], []
+
+    def ask(prompt):
+        asked.append(prompt)
+        return left.pop(0)
+
+    kept, names = ask_about_sets(
+        prepare_to_confirm(note, list(sets)), list(others), ask, shown.append
+    )
+    assert left == []
+    return [(s.lift, s.weight_kg, s.reps) for s in kept], names, asked, "\n".join(shown)
+
+
+@pytest.mark.parametrize(
+    ("case_id", "answers", "expected_sets", "expected_others"),
+    [
+        ("p07", ["remove"], [], []),
+        ("p17", ["bench"], [("bench", 47.5, 4)], []),
+        ("p20", ["other"], [], ["planks", "calf raises"]),
+        ("t10", ["other"], [("lat_pulldown", 52.5, 8)], ["rowing machine"]),
+    ],
+)
+def test_questions_for_saved_answers(case_id, answers, expected_sets, expected_others):
+    case = CASES[case_id]
+    read = read_form(case["answer"])
+    kept, others, _, _ = answer_questions(case["text"], read.sets, answers, read.other_exercises)
+    assert (kept, others) == (expected_sets, expected_others)
+
+
+def test_clear_sets_are_not_asked_about():
+    note, sets = "squat 100kg x5", [ReadSet("squat", 100, 5, None, "squat")]
+    assert answer_questions(note, sets, []) == ([("squat", 100, 5)], [], [], "")
+
+
+def test_yes_accepts_the_suggested_lift_and_the_answer_can_be_saved():
+    note = "bech 80kg x5"
+    checked, _ = ask_about_sets(
+        prepare_to_confirm(note, [ReadSet("bench", 80, 5, None, "bech")]),
+        [],
+        lambda _: " YES ",
+        lambda _: None,
+    )
+    assert [e.lift for e in sets_to_save(checked)] == ["bench"]
+
+
+def test_unusable_lift_answers_are_asked_again():
+    # There is no suggestion here, so "yes" isn't an answer either.
+    sets = [ReadSet(None, 20, 10, None, "curls")]
+    answers = ["", "y", "yes", "curls", "Hammer Curls"]
+    kept, _, asked, shown = answer_questions("curls 20kg x10", sets, answers)
+    assert kept == [("hammer_curl", 20, 10)]
+    assert len(asked) == 5
+    assert '"yes"' not in asked[0]
+    assert shown.count("isn't one of the choices") == 4
+
+
+def test_enter_does_not_accept_a_suggestion():
+    sets = [ReadSet("bench", 80, 5, None, "bech")]
+    kept, _, asked, _ = answer_questions("bech 80kg x5", sets, ["", "squat"])
+    assert kept == [("squat", 80, 5)]
+    assert len(asked) == 2
+
+
+def test_one_answer_covers_sets_with_the_same_name_and_shows_them_all():
+    note = "pulldown 55kg x4, 45kg x8"
+    sets = [
+        ReadSet("lat_pulldown", 55, 4, None, "pulldown"),
+        ReadSet("lat_pulldown", 45, 8, None, "pulldown"),
+    ]
+    kept, _, asked, shown = answer_questions(note, sets, ["yes"])
+    assert kept == [("lat_pulldown", 55, 4), ("lat_pulldown", 45, 8)]
+    assert len(asked) == 1
+    assert "55 kg, 4 reps" in shown and "45 kg, 8 reps" in shown
+
+
+def test_same_name_with_different_suggestions_is_asked_twice():
+    sets = [ReadSet("squat", 100, 5, None, "sq"), ReadSet("leg_press", 200, 5, None, "sq")]
+    kept, _, _, _ = answer_questions("sq 100kg x5, 200kg x5", sets, ["yes", "yes"])
+    assert kept == [("squat", 100, 5), ("leg_press", 200, 5)]
+
+
+def test_unnamed_sets_are_asked_one_by_one():
+    sets = [ReadSet(None, 100, 5, None), ReadSet(None, 60, 5, None)]
+    kept, others, _, _ = answer_questions("100kg x5, 60kg x5", sets, ["squat", "other"])
+    assert kept == [("squat", 100, 5)]
+    assert others == ["an exercise without a clear name"]
+
+
+def test_missing_numbers_are_filled_in_after_the_lift():
+    sets = [ReadSet(None, None, None, None, "sqt")]
+    kept, _, asked, _ = answer_questions("sqt today", sets, ["squat", "62,5 kg", "5"])
+    assert kept == [("squat", 62.5, 5)]
+    assert ["Weight" in asked[1], "reps" in asked[2]] == [True, True]
+
+
+@pytest.mark.parametrize(
+    ("weight", "reps", "answers", "expected"),
+    [
+        (None, 5, ["", "0", "-5", "abc", "100 lb", "1,000", "1001", "nan", "1000"], (1000, 5)),
+        (100, None, ["", "0", "-1", "5.5", "five", "1001", "9" * 5000, "1000"], (100, 1000)),
+    ],
+)
+def test_unusable_numbers_are_asked_again(weight, reps, answers, expected):
+    sets = [ReadSet("squat", weight, reps, None, "squat")]
+    kept, _, _, shown = answer_questions("squat", sets, answers)
+    assert kept == [("squat", *expected)]
+    assert shown.count("Please type") == len(answers) - 1
+
+
+@pytest.mark.parametrize("answers", [["remove"], ["100", "remove"]])
+def test_only_the_set_with_missing_numbers_is_removed(answers):
+    sets = [ReadSet("squat", None, None, None, "squat"), ReadSet("bench", 80, 5, None, "bench")]
+    kept, others, _, _ = answer_questions("squat, bench 80kg x5", sets, answers)
+    assert (kept, others) == ([("bench", 80, 5)], [])

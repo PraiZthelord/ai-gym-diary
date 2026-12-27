@@ -164,7 +164,7 @@ class SetToConfirm:
     rpe: float | None
     lift_question: str | None  # "please check": the set can't be saved until it's answered
     kg_assumed: bool  # True if the weight has no unit in the note, so the user is told
-    name: str | None  # what the note calls the lift
+    name: str | None  # what the note calls the lift, never words that aren't in the note
 
 
 def prepare_to_confirm(note: str, sets: list[ReadSet]) -> list[SetToConfirm]:
@@ -178,8 +178,10 @@ def prepare_to_confirm(note: str, sets: list[ReadSet]) -> list[SetToConfirm]:
     prepared = []
     for s in sets:
         kg_assumed = s.weight is not None and not _KG.search(note)
-        question = _lift_question(note, s)
-        prepared.append(SetToConfirm(s.lift, s.weight, s.reps, s.rpe, question, kg_assumed, s.name))
+        # The model may give no name, or one that isn't in the note, such as a corrected typo.
+        name = s.name if s.name and s.name.strip() and is_in_note(s.name, note) else None
+        question = _lift_question(name, s.lift)
+        prepared.append(SetToConfirm(s.lift, s.weight, s.reps, s.rpe, question, kg_assumed, name))
     return prepared
 
 
@@ -205,16 +207,13 @@ def sets_to_save(entries: list[SetToConfirm]) -> list[SetEntry]:
     return [SetEntry(e.lift, e.weight_kg, e.reps, e.rpe) for e in entries]
 
 
-def _lift_question(note: str, s: ReadSet) -> str | None:
+def _lift_question(name: str | None, lift: str | None) -> str | None:
     """Ask about the lift unless the note itself has a name that code knows."""
-    if s.name is None or not is_in_note(s.name, note):
-        # The model gave no name, or one that isn't in the note, such as a corrected typo.
-        if s.lift is None:
-            return "Which lift is this?"
-        return f"Is this {_readable(s.lift)}?"
-    if s.lift is None:
-        return f"Which lift is {s.name!r}?"
-    return None if find_lift(s.name) == s.lift else f"Is {s.name!r} {_readable(s.lift)}?"
+    if name is None:
+        return "Which lift is this?" if lift is None else f"Is this {_readable(lift)}?"
+    if lift is None:
+        return f"Which lift is {name!r}?"
+    return None if find_lift(name) == lift else f"Is {name!r} {_readable(lift)}?"
 
 
 def _readable(lift: str) -> str:
