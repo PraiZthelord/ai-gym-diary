@@ -1,7 +1,7 @@
 """The confirmation screen: show what was read from a note before anything is saved.
 
-So far it builds the text to show and asks about unclear lifts and missing weights or reps.
-It saves nothing.
+So far it builds the text to show and asks about unclear lifts and missing or
+impossible numbers. It saves nothing.
 """
 
 import re
@@ -11,14 +11,16 @@ from dataclasses import replace
 from gym_diary.db import LIFTS
 from gym_diary.entry import SetToConfirm, confirm_lift
 from gym_diary.names import find_lift
+from gym_diary.note_numbers import dashed_numbers
 
 # More than this is a typing mistake.
 MAX_WEIGHT_KG = 1000
 MAX_REPS = 1000
 
-# A comma can be a decimal point, as in 47,5. In 1,000 it can't, so that is refused.
-_WEIGHT = re.compile(r"([0-9]+(?:\.[0-9]+)?|[0-9]+,[0-9]{1,2})\s*(?:kgs?)?", re.IGNORECASE)
+# A comma or a dot starts the decimals. In 1,000, 1.000 or 1,00 it may not, so those are refused.
+_WEIGHT = re.compile(r"([0-9]+(?:[.,](?!00)[0-9]{1,2})?)\s*(?:kgs?)?", re.IGNORECASE)
 _REPS = re.compile(r"([0-9]+)\s*(?:reps?)?", re.IGNORECASE)
+_RPE = re.compile(r"[0-9]{1,2}(?:[.,][0-9])?")
 
 
 def describe(note: str, sets: list[SetToConfirm], other_exercises: list[str]) -> str:
@@ -30,15 +32,21 @@ def describe(note: str, sets: list[SetToConfirm], other_exercises: list[str]) ->
     if other_exercises:
         names = ", ".join(_one_line(name) for name in other_exercises)
         lines += ["", f"Other exercises (they stay only in your note): {names}"]
+    dashed = ", ".join(f'"{found}"' for found in dashed_numbers(note))
+    if dashed:
+        lines += ["", f"Please check: your note says {dashed}."]
     return "\n".join(lines)
 
 
 def _describe_set(s: SetToConfirm) -> str:
+    """A question mark marks what the user has to check."""
     weight = "weight missing" if s.weight_kg is None else f"{_number(s.weight_kg)} kg"
     reps = "reps missing" if s.reps is None else f"{s.reps} rep{'' if s.reps == 1 else 's'}"
+    weight += "?" * ("weight_kg" in s.doubtful)
+    reps += "?" * ("reps" in s.doubtful)
     parts = [_describe_lift(s), weight, reps]
     if s.rpe is not None:
-        parts.append(f"RPE {_number(s.rpe)}")
+        parts.append(f"RPE {_number(s.rpe)}" + "?" * ("rpe" in s.doubtful))
     return ", ".join(parts) + (" (kg assumed)" if s.kg_assumed else "")
 
 
@@ -65,37 +73,45 @@ def ask_about_sets(
     ask: Callable[[str], str] = input,
     show: Callable[[str], None] = print,
 ) -> tuple[list[SetToConfirm], list[str]]:
-    """Ask the user about unclear lifts, then about missing weights and reps.
+    """Ask the user about unclear lifts, then about missing, impossible or doubtful numbers.
 
     Returns the sets that are left and the names of the other exercises.
     """
-    sets, others = _ask_about_lifts(sets, other_exercises, ask, show)
-    complete = [_ask_for_numbers(s, ask, show) for s in sets]
-    return [s for s in complete if s is not None], others
+    # Sets keep the number they have on the screen, even after another one is removed.
+    lines = [f"Set {number} of {len(sets)}: " for number in range(1, len(sets) + 1)]
+    numbered, others = _ask_about_lifts(list(zip(lines, sets)), other_exercises, ask, show)
+    complete, last_of_lift = [], {}
+    for line, s in numbered:
+        s = _ask_for_numbers(line, s, last_of_lift.get(s.lift), ask, show)
+        if s is not None:
+            complete.append(s)
+            last_of_lift[s.lift] = s
+    return complete, others
 
 
-def _ask_about_lifts(sets, other_exercises, ask, show) -> tuple[list[SetToConfirm], list[str]]:
+def _ask_about_lifts(numbered, other_exercises, ask, show):
     """One answer covers the sets with the same name and question. Unnamed sets never share."""
-    kept, others, answers = [], list(other_exercises), {}
-    for number, s in enumerate(sets):
+    kept, answers = [], {}
+    others = [_one_line(name) for name in other_exercises]
+    for line, s in numbered:
         if s.lift_question is None:
-            kept.append(s)
+            kept.append((line, s))
             continue
-        key = number if s.name is None else (s.name, s.lift_question)
+        key = line if s.name is None else (s.name, s.lift_question)
         if key not in answers:
-            same = (
-                [s]
-                if s.name is None
-                else [other for other in sets if (other.name, other.lift_question) == key]
-            )
-            show("\n" + "\n".join(_describe_set(each) for each in same))
+            same = [
+                each_line + _describe_set(each)
+                for each_line, each in numbered
+                if each_line == line or (each.name, each.lift_question) == key
+            ]
+            show("\n" + "\n".join(same))
             answers[key] = _ask_lift(s, ask, show)
             if answers[key] == "other":
-                name = _one_line(s.name) if s.name else "an exercise without a clear name"
+                name = s.name or "an exercise without a clear name"
                 if name not in others:
                     others.append(name)
         if answers[key] in LIFTS:
-            kept.append(confirm_lift(s, answers[key]))
+            kept.append((line, confirm_lift(s, answers[key])))
     return kept, others
 
 
@@ -116,41 +132,75 @@ def _ask_lift(s: SetToConfirm, ask, show) -> str:
         show("That isn't one of the choices. Tracked lifts: " + ", ".join(LIFTS).replace("_", " "))
 
 
-def _ask_for_numbers(s: SetToConfirm, ask, show) -> SetToConfirm | None:
-    """Fill in a missing weight and reps, or return None if the user removes the set."""
-    if s.weight_kg is None:
-        show("\n" + _describe_set(s))
-        weight = _ask_number("Weight in kg", _read_weight, ask, show)
-        if weight is None:
+def _ask_for_numbers(line, s, before, ask, show) -> SetToConfirm | None:
+    """Ask for each number that needs it, or return None if the user removes the set.
+
+    "before" is the previous set of the same lift. Enter repeats its weight or reps.
+    """
+    for field, word, what, usable, read in _NUMBERS:
+        value = getattr(s, field)
+        doubtful = field in s.doubtful
+        if usable(value) and not doubtful:
+            continue
+        show("\n" + line + _describe_set(s))
+        if not usable(value) and value is not None:
+            show(f"The {word} can't be right.")
+        elif doubtful:
+            show(f"Please check the {word}: it isn't clear in your note.")
+        suggested = value if usable(value) else None
+        repeat = getattr(before, field) if before and field != "rpe" else None
+        answer = _ask_number(what, read, suggested, repeat, ask, show)
+        if answer == "remove":
             return None
-        s = replace(s, weight_kg=weight)
-    if s.reps is None:
-        show("\n" + _describe_set(s))
-        reps = _ask_number("Number of reps", _read_reps, ask, show)
-        if reps is None:
-            return None
-        s = replace(s, reps=reps)
+        still_doubtful = tuple(name for name in s.doubtful if name != field)
+        s = replace(s, **{field: answer}, doubtful=still_doubtful)
+        if field == "weight_kg":
+            s = replace(s, kg_assumed=False)  # the question asked for kg
     return s
 
 
-def _ask_number(what: str, read, ask, show) -> float | None:
-    """Ask until the answer is a usable number, or return None for "remove"."""
+def _ask_number(what: str, read, suggested, repeat, ask, show) -> float | str | None:
+    """Ask until the answer is usable.
+
+    "yes" only counts if there is a suggested value, and Enter if there is one to repeat.
+    """
+    if suggested is not None:
+        what = f'{what}, "yes" for {_number(suggested)}'
+    prompt = f'{what}, or "remove": '
+    if repeat is not None:
+        prompt = f'{what}, or Enter for {_number(repeat)} (or "remove"): '
     while True:
-        answer = ask(f'{what}, or "remove": ').strip()
-        if answer.casefold() == "remove":
-            return None
+        answer = ask(prompt).strip().casefold()
+        if answer == "remove":
+            return answer
+        if answer == "yes" and suggested is not None:
+            return suggested
+        if not answer and repeat is not None:
+            return repeat
         try:
             return read(answer)
         except ValueError as problem:
             show(str(problem))
 
 
+def _weight_is_usable(weight: float | None) -> bool:
+    return weight is not None and 0 < weight <= MAX_WEIGHT_KG
+
+
+def _reps_are_usable(reps: int | None) -> bool:
+    return reps is not None and 1 <= reps <= MAX_REPS
+
+
+def _rpe_is_usable(rpe: float | None) -> bool:
+    return rpe is None or (1 <= rpe <= 10 and rpe * 2 % 1 == 0)
+
+
 def _read_weight(answer: str) -> float:
     match = _WEIGHT.fullmatch(answer)
-    weight = float(match[1].replace(",", ".")) if match else 0
-    if not 0 < weight <= MAX_WEIGHT_KG:
+    weight = float(match[1].replace(",", ".")) if match else None
+    if not _weight_is_usable(weight):
         raise ValueError(
-            f"Please type a weight in kg above 0 and up to {MAX_WEIGHT_KG}, like 62.5."
+            f"Please type a weight in kg above 0 and up to {MAX_WEIGHT_KG}, like 100 or 62.5."
         )
     return weight
 
@@ -158,7 +208,25 @@ def _read_weight(answer: str) -> float:
 def _read_reps(answer: str) -> int:
     match = _REPS.fullmatch(answer)
     # The length check avoids Python's error for converting thousands of digits.
-    reps = int(match[1]) if match and len(match[1]) <= 9 else 0
-    if not 1 <= reps <= MAX_REPS:
+    reps = int(match[1]) if match and len(match[1]) <= 9 else None
+    if not _reps_are_usable(reps):
         raise ValueError(f"Please type a whole number of reps from 1 to {MAX_REPS}.")
     return reps
+
+
+def _read_rpe(answer: str) -> float | None:
+    if answer == "none":
+        return None
+    match = _RPE.fullmatch(answer)
+    rpe = float(answer.replace(",", ".")) if match else None
+    if rpe is None or not _rpe_is_usable(rpe):
+        raise ValueError('Please type an RPE from 1 to 10 in steps of 0.5, like 8.5, or "none".')
+    return rpe
+
+
+# Asked in this order: field, its name, the question, whether a value is usable, how to read one.
+_NUMBERS = (
+    ("weight_kg", "weight", "Weight in kg", _weight_is_usable, _read_weight),
+    ("reps", "reps", "Number of reps", _reps_are_usable, _read_reps),
+    ("rpe", "RPE", 'RPE, "none"', _rpe_is_usable, _read_rpe),
+)

@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import pytest
 
 from gym_diary.diary import SetEntry
@@ -65,7 +67,7 @@ def test_written_name_decides_the_lift(name, model_says, lift):
 def prepare(note, name, lift, **changes):
     read = read_form(form(row(name=name, lift=lift, **changes))).sets
     [prepared] = prepare_to_confirm(note, read)
-    return prepared
+    return replace(prepared, doubtful=())  # these tests aren't about the numbers
 
 
 @pytest.mark.parametrize(
@@ -260,3 +262,9 @@ def test_name_that_is_not_in_the_note_is_dropped(name):
     [prepared] = prepare_to_confirm("bech pres 80kg x5", [ReadSet("bench", 80, 5, None, name)])
     assert prepared.name is None
     assert prepared.lift_question == "Is this bench?"
+
+
+def test_name_over_two_lines_is_asked_about_on_one_line():
+    note = "bech\n pres 80kg x5"
+    [prepared] = prepare_to_confirm(note, [ReadSet("bench", 80, 5, None, "bech\n pres")])
+    assert prepared.lift_question == "Is 'bech pres' bench?"

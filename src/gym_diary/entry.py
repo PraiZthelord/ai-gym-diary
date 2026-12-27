@@ -11,6 +11,7 @@ from dataclasses import dataclass, field, replace
 from gym_diary.db import LIFTS
 from gym_diary.diary import SetEntry
 from gym_diary.names import find_lift, is_in_note, is_unclear
+from gym_diary.note_numbers import doubtful_numbers
 
 MAX_SET_COUNT = 50  # more than this is a misread, not a workout
 
@@ -19,6 +20,10 @@ MAX_SET_COUNT = 50  # more than this is a misread, not a workout
 # These also match straight before the reps, as in 100kgx5.
 _KG = re.compile(r"(?<![a-z])(kgs?|kilos?|kilograms?)(?=x|[^a-z]|$)", re.IGNORECASE)
 _POUNDS = re.compile(r"(?<![a-z])(lb|pounds?(?=x|[^a-z]|$))|\d\s*#(?!\d)", re.IGNORECASE)
+# 12 stone or 12st, but not 1st, 21st or 31st.
+_STONE = re.compile(
+    r"\d\s*stones?(?=x|[^a-z]|$)|(?<!\d)(?!(?:1|21|31)st)\d+\s*st(?=x|[^a-z]|$)", re.IGNORECASE
+)
 
 
 def _or_missing(allowed: dict) -> dict:
@@ -165,23 +170,30 @@ class SetToConfirm:
     lift_question: str | None  # "please check": the set can't be saved until it's answered
     kg_assumed: bool  # True if the weight has no unit in the note, so the user is told
     name: str | None  # what the note calls the lift, never words that aren't in the note
+    # Fields whose number isn't clearly in the note. They can't be saved until they're checked.
+    doubtful: tuple[str, ...] = ()
 
 
 def prepare_to_confirm(note: str, sets: list[ReadSet]) -> list[SetToConfirm]:
     """Get the sets read from a note ready for the user to check.
 
     Weights are in kg. If the note has no unit, the user is told kg is assumed.
-    A note that mentions pounds is refused, so pounds are never saved as kg.
+    A note with pounds or stone is refused, so they are never saved as kg.
     """
-    if mentions_pounds(note):
+    if mentions_pounds(note) or _STONE.search(note):
         raise ValueError("The diary only takes kg. Please write the weights in kg.")
     prepared = []
     for s in sets:
         kg_assumed = s.weight is not None and not _KG.search(note)
         # The model may give no name, or one that isn't in the note, such as a corrected typo.
-        name = s.name if s.name and s.name.strip() and is_in_note(s.name, note) else None
+        name = " ".join((s.name or "").split())  # on one line, even if the note breaks it
+        if not name or not is_in_note(name, note):
+            name = None
         question = _lift_question(name, s.lift)
-        prepared.append(SetToConfirm(s.lift, s.weight, s.reps, s.rpe, question, kg_assumed, name))
+        doubtful = doubtful_numbers(note, s.weight, s.reps, s.rpe)
+        prepared.append(
+            SetToConfirm(s.lift, s.weight, s.reps, s.rpe, question, kg_assumed, name, doubtful)
+        )
     return prepared
 
 
@@ -204,6 +216,8 @@ def sets_to_save(entries: list[SetToConfirm]) -> list[SetEntry]:
             raise ValueError(f"set {number}: please check the lift first")
         if entry.weight_kg is None or entry.reps is None:
             raise ValueError(f"set {number}: the weight or reps are missing")
+        if entry.doubtful:
+            raise ValueError(f"set {number}: please check the numbers first")
     return [SetEntry(e.lift, e.weight_kg, e.reps, e.rpe) for e in entries]
 
 

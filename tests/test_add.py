@@ -216,13 +216,18 @@ def test_missing_numbers_are_filled_in_after_the_lift():
 @pytest.mark.parametrize(
     ("weight", "reps", "answers", "expected"),
     [
-        (None, 5, ["", "0", "-5", "abc", "100 lb", "1,000", "1001", "nan", "1000"], (1000, 5)),
+        (
+            None,
+            5,
+            ["", "0", "-5", "abc", "100 lb", "1,000", "1.000", "1,00", "1001", "1000"],
+            (1000, 5),
+        ),
         (100, None, ["", "0", "-1", "5.5", "five", "1001", "9" * 5000, "1000"], (100, 1000)),
     ],
 )
 def test_unusable_numbers_are_asked_again(weight, reps, answers, expected):
     sets = [ReadSet("squat", weight, reps, None, "squat")]
-    kept, _, _, shown = answer_questions("squat", sets, answers)
+    kept, _, _, shown = answer_questions("squat 100 x5", sets, answers)
     assert kept == [("squat", *expected)]
     assert shown.count("Please type") == len(answers) - 1
 
@@ -232,3 +237,125 @@ def test_only_the_set_with_missing_numbers_is_removed(answers):
     sets = [ReadSet("squat", None, None, None, "squat"), ReadSet("bench", 80, 5, None, "bench")]
     kept, others, _, _ = answer_questions("squat, bench 80kg x5", sets, answers)
     assert (kept, others) == ([("bench", 80, 5)], [])
+
+
+@pytest.mark.parametrize(("typed", "weight"), [("62.5", 62.5), ("62,5", 62.5), ("61.25kg", 61.25)])
+def test_decimal_weights_are_accepted(typed, weight):
+    kept, _, _, _ = answer_questions(
+        "squat x5", [ReadSet("squat", None, 5, None, "squat")], [typed]
+    )
+    assert kept == [("squat", weight, 5)]
+
+
+def check_sets(note, sets, answers, others=()):
+    """Like answer_questions, but returns the whole sets."""
+    left = list(answers)
+    kept, _ = ask_about_sets(
+        prepare_to_confirm(note, sets), others, lambda _: left.pop(0), lambda _: None
+    )
+    assert left == []
+    return kept
+
+
+def test_rpe_is_kept_when_missing_numbers_are_filled_in():
+    [kept] = check_sets("squat @8.5", [ReadSet("squat", None, None, 8.5, "squat")], ["100", "5"])
+    assert (kept.weight_kg, kept.reps, kept.rpe) == (100, 5, 8.5)
+
+
+def test_questions_show_the_set_and_what_is_asked():
+    sets = [ReadSet("squat", 100, 5, None, "squat"), ReadSet("bench", None, None, None, "bech")]
+    _, _, asked, shown = answer_questions("squat 100kg x5, bech", sets, ["yes", "80", "5"])
+    assert shown == (
+        "\nSet 2 of 2: 'bech' (bench?), weight missing, reps missing\nIs 'bech' bench?"
+        "\n\nSet 2 of 2: bench, weight missing, reps missing"
+        "\n\nSet 2 of 2: bench, 80 kg, reps missing"
+    )
+    assert asked[1:] == ['Weight in kg, or "remove": ', 'Number of reps, or "remove": ']
+
+
+def test_sets_keep_their_number_after_another_is_removed():
+    sets = [ReadSet(None, None, None, None, "rower"), ReadSet("squat", None, 5, None, "squat")]
+    _, _, _, shown = answer_questions("rower, squat x5", sets, ["other", "100"])
+    assert "Set 2 of 2: squat, weight missing, 5 reps" in shown
+
+
+def test_other_exercises_are_not_changed_in_place_or_listed_twice():
+    others = ["planks"]
+    sets = prepare_to_confirm("planks", [ReadSet(None, None, None, None, "planks")])
+    _, names = ask_about_sets(sets, others, lambda _: "other", lambda _: None)
+    assert names == ["planks"]
+    sets = prepare_to_confirm("yoga", [ReadSet(None, None, None, None, "yoga")])
+    _, names = ask_about_sets(sets, others, lambda _: "other", lambda _: None)
+    assert (names, others) == (["planks", "yoga"], ["planks"])
+
+
+def test_enter_repeats_the_weight_and_reps_of_the_set_before():
+    sets = [ReadSet("squat", None, None, None, "squat")] * 3
+    answers = ["", "90", "", "5", "", "", "95", ""]
+    kept, _, asked, shown = answer_questions("squat 3 sets", sets, answers)
+    assert kept == [("squat", 90, 5), ("squat", 90, 5), ("squat", 95, 5)]
+    assert asked[1] == 'Weight in kg, or "remove": '
+    assert asked[4] == 'Weight in kg, or Enter for 90 (or "remove"): '
+    assert asked[5] == 'Number of reps, or Enter for 5 (or "remove"): '
+    assert shown.count("Please type") == 2  # Enter on the first set, once for each number
+
+
+def test_enter_never_repeats_a_value_from_another_lift():
+    sets = [
+        ReadSet("squat", None, 5, None, "squat"),
+        ReadSet("bench", None, 5, None, "bench"),
+        ReadSet("squat", None, 5, None, "squat"),
+    ]
+    answers = ["100", "", "80", ""]
+    kept, _, asked, _ = answer_questions("squat, bench, squat x5", sets, answers)
+    assert kept == [("squat", 100, 5), ("bench", 80, 5), ("squat", 100, 5)]
+    assert "Enter" not in asked[1]
+
+
+def test_enter_never_repeats_a_removed_set():
+    sets = [ReadSet("squat", None, None, None, "squat")] * 2
+    kept, _, asked, _ = answer_questions("squat", sets, ["90", "remove", "", "80", "5"])
+    assert kept == [("squat", 80, 5)]
+    assert "Enter" not in asked[2]
+
+
+@pytest.mark.parametrize(
+    ("numbers", "answers", "expected", "word"),
+    [
+        ((0, 5, 8), ["100"], (100, 5, 8), "weight"),
+        ((-20, 5, None), ["100"], (100, 5, None), "weight"),
+        ((1001, 5, None), ["100"], (100, 5, None), "weight"),
+        ((100, 0, 8), ["5"], (100, 5, 8), "reps"),
+        ((100, 1001, None), ["5"], (100, 5, None), "reps"),
+        ((100, 5, 8.3), ["", "8.3", "11", "0", "8,5"], (100, 5, 8.5), "RPE"),
+        ((100, 5, 0), ["none"], (100, 5, None), "RPE"),
+        ((100, 5, 10.5), ["10"], (100, 5, 10), "RPE"),
+    ],
+)
+def test_impossible_numbers_from_the_model_are_asked_about(numbers, answers, expected, word):
+    note = f"squat {numbers}"
+    sets = [ReadSet("squat", *numbers, "squat")]
+    [kept] = check_sets(note, sets, answers)
+    assert (kept.weight_kg, kept.reps, kept.rpe) == expected
+    _, _, _, shown = answer_questions(note, sets, answers)
+    assert f"The {word} can't be right." in shown
+
+
+def test_a_typed_weight_is_not_marked_as_assumed_kg():
+    [kept] = check_sets("squat 0x5", [ReadSet("squat", 0, 5, None, "squat")], ["100"])
+    assert not kept.kg_assumed
+
+
+def test_impossible_rpe_is_removed_with_its_set():
+    assert check_sets("squat", [ReadSet("squat", 100, 5, 11, "squat")], ["remove"]) == []
+
+
+def test_saved_answers_only_get_number_questions_where_the_note_has_no_such_number():
+    asked = [
+        case_id
+        for case_id, case in CASES.items()
+        if case_id != "t04"  # refused before there are sets
+        for s in prepare_to_confirm(case["text"], read_form(case["answer"]).sets)
+        if s.doubtful
+    ]
+    assert asked == ["t02"]  # "a bench single" never writes the 1
