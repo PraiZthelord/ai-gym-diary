@@ -1,7 +1,7 @@
 """The confirmation screen: show what was read from a note before anything is saved.
 
-So far it builds the text to show and asks about unclear lifts and missing or
-impossible numbers. It saves nothing.
+So far it builds the text to show, asks about unclear lifts and missing or impossible
+numbers, and lets the user change or remove sets. It saves nothing.
 """
 
 import re
@@ -21,14 +21,13 @@ MAX_REPS = 1000
 _WEIGHT = re.compile(r"([0-9]+(?:[.,](?!00)[0-9]{1,2})?)\s*(?:kgs?)?", re.IGNORECASE)
 _REPS = re.compile(r"([0-9]+)\s*(?:reps?)?", re.IGNORECASE)
 _RPE = re.compile(r"[0-9]{1,2}(?:[.,][0-9])?")
+_EDIT = re.compile(r"(change|remove)\s+([0-9]{1,4})")
 
 
 def describe(note: str, sets: list[SetToConfirm], other_exercises: list[str]) -> str:
     """The user's own note, every set on its own line, and the exercises that aren't tracked."""
     lines = [f"Your note: {note}", ""]
-    lines += [f"{number}. {_describe_set(s)}" for number, s in enumerate(sets, start=1)]
-    if not sets:
-        lines.append("No sets.")
+    lines.append(_list_sets(sets))
     if other_exercises:
         names = ", ".join(_one_line(name) for name in other_exercises)
         lines += ["", f"Other exercises (they stay only in your note): {names}"]
@@ -36,6 +35,11 @@ def describe(note: str, sets: list[SetToConfirm], other_exercises: list[str]) ->
     if dashed:
         lines += ["", f"Please check: your note says {dashed}."]
     return "\n".join(lines)
+
+
+def _list_sets(sets: list[SetToConfirm]) -> str:
+    lines = [f"{number}. {_describe_set(s)}" for number, s in enumerate(sets, start=1)]
+    return "\n".join(lines) or "No sets."
 
 
 def _describe_set(s: SetToConfirm) -> str:
@@ -152,11 +156,16 @@ def _ask_for_numbers(line, s, before, ask, show) -> SetToConfirm | None:
         answer = _ask_number(what, read, suggested, repeat, ask, show)
         if answer == "remove":
             return None
-        still_doubtful = tuple(name for name in s.doubtful if name != field)
-        s = replace(s, **{field: answer}, doubtful=still_doubtful)
-        if field == "weight_kg":
-            s = replace(s, kg_assumed=False)  # the question asked for kg
+        s = _with_number(s, field, answer)
     return s
+
+
+def _with_number(s: SetToConfirm, field: str, value: float | None) -> SetToConfirm:
+    """Put in a number the user gave, which also settles any doubt about it."""
+    still_doubtful = tuple(name for name in s.doubtful if name != field)
+    s = replace(s, **{field: value}, doubtful=still_doubtful)
+    # The question asked for kg.
+    return replace(s, kg_assumed=False) if field == "weight_kg" else s
 
 
 def _ask_number(what: str, read, suggested, repeat, ask, show) -> float | str | None:
@@ -230,3 +239,53 @@ _NUMBERS = (
     ("reps", "reps", "Number of reps", _reps_are_usable, _read_reps),
     ("rpe", "RPE", 'RPE, "none"', _rpe_is_usable, _read_rpe),
 )
+
+
+def edit_sets(
+    sets: list[SetToConfirm],
+    ask: Callable[[str], str] = input,
+    show: Callable[[str], None] = print,
+) -> list[SetToConfirm]:
+    """Let the user change or remove sets until they type "done" or no sets are left.
+
+    After a mistake nothing has changed, and the user is back at the first question.
+    """
+    sets = list(sets)
+    show("\n" + _list_sets(sets))
+    while sets:
+        answer = ask("\nchange 1, remove 1, or done: ").strip().casefold()
+        if answer == "done":
+            break
+        match = _EDIT.fullmatch(answer)
+        if not match:
+            show('Please type "change" or "remove" with a set number, or "done".')
+            continue
+        index = int(match[2]) - 1
+        if not 0 <= index < len(sets):
+            show(f"There is no set {match[2]}.")
+            continue
+        if match[1] == "remove":
+            del sets[index]
+        else:
+            try:
+                sets[index] = _change_set(sets[index], ask)
+            except ValueError as problem:
+                show(f"{problem} Nothing was changed.")
+                continue
+        show("\n" + _list_sets(sets))
+    return sets
+
+
+def _change_set(s: SetToConfirm, ask) -> SetToConfirm:
+    """Ask what to change and for the new value. A ValueError says why it can't be used."""
+    choice = ask("Change what? lift, weight, reps or rpe: ").strip().casefold()
+    if choice == "lift":
+        lift = find_lift(ask("Lift: "))
+        if not lift:
+            raise ValueError("That isn't a tracked lift.")
+        return confirm_lift(s, lift)
+    for field, word, what, _, read in _NUMBERS:
+        if choice == word.casefold():
+            prompt = 'RPE, or "none": ' if field == "rpe" else f"{what}: "
+            return _with_number(s, field, read(ask(prompt).strip().casefold()))
+    raise ValueError("Please choose lift, weight, reps or rpe.")

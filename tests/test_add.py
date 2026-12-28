@@ -1,8 +1,9 @@
 import json
+from dataclasses import replace
 
 import pytest
 
-from gym_diary.add import ask_about_sets, describe
+from gym_diary.add import ask_about_sets, describe, edit_sets
 from gym_diary.entry import ReadSet, prepare_to_confirm, read_form, sets_to_save
 from gym_diary.scoring import RESULTS_FOLDER
 
@@ -359,3 +360,116 @@ def test_saved_answers_only_get_number_questions_where_the_note_has_no_such_numb
         if s.doubtful
     ]
     assert asked == ["t02"]  # "a bench single" never writes the 1
+
+
+THREE_SETS = [
+    ReadSet("squat", 100, 5, 8, "squat"),
+    ReadSet("squat", 110, 3, None, "squat"),
+    ReadSet("bench", 80, 6, None, "bench"),
+]
+
+
+def edit(answers, sets=None):
+    """Edit with a script. The sets have no unit in the note, so kg is assumed."""
+    if sets is None:
+        sets = prepare_to_confirm("squat 100x5 @8, 110x3, bench 80x6", THREE_SETS)
+    before, left, asked, shown = list(sets), list(answers), [], []
+
+    def ask(prompt):
+        asked.append(prompt)
+        return left.pop(0)
+
+    edited = edit_sets(sets, ask, shown.append)
+    assert left == []
+    assert sets == before  # the list that was passed in stays the same
+    return edited, before, asked, shown
+
+
+def test_done_changes_nothing():
+    edited, before, asked, shown = edit([" DONE "])
+    assert edited == before
+    assert (len(asked), len(shown)) == (1, 1)
+
+
+@pytest.mark.parametrize(
+    ("what", "typed", "changes"),
+    [
+        ("weight", "92,5 kg", {"weight_kg": 92.5, "kg_assumed": False}),
+        ("Reps", "4", {"reps": 4}),
+        ("RPE", "8.5", {"rpe": 8.5}),
+        ("rpe", "None", {"rpe": None}),
+        ("lift", "Hammer Curls", {"lift": "hammer_curl"}),
+        ("lift", "Romanian deadlift", {"lift": "romanian_deadlift"}),
+    ],
+)
+def test_change_only_touches_one_value_of_one_set(what, typed, changes):
+    edited, before, _, _ = edit(["change 1", what, typed, "done"])
+    assert edited == [replace(before[0], **changes), *before[1:]]
+
+
+def test_the_new_list_is_shown_after_a_change():
+    _, _, asked, shown = edit(["change 2", "weight", "90", "done"])
+    assert asked == [
+        "\nchange 1, remove 1, or done: ",
+        "Change what? lift, weight, reps or rpe: ",
+        "Weight in kg: ",
+        "\nchange 1, remove 1, or done: ",
+    ]
+    assert len(shown) == 2
+    assert shown[1] == (
+        "\n1. squat, 100 kg, 5 reps, RPE 8 (kg assumed)\n2. squat, 90 kg, 3 reps"
+        "\n3. bench, 80 kg, 6 reps (kg assumed)"
+    )
+
+
+def test_remove_renumbers_the_other_sets():
+    edited, before, _, shown = edit(["remove 1", "change 2", "reps", "7", "remove 1", "done"])
+    assert edited == [replace(before[2], reps=7)]
+    assert shown[1].startswith("\n1. squat, 110 kg") and "\n2. bench" in shown[1]
+
+
+def test_editing_ends_when_the_last_set_is_removed():
+    edited, _, _, shown = edit(["remove 3", "remove 2", "remove 1"])
+    assert (edited, shown[-1]) == ([], "\nNo sets.")
+    assert edit([], [])[0] == []
+
+
+@pytest.mark.parametrize(
+    "mistake",
+    [
+        [""],
+        ["remove"],
+        ["change"],
+        ["remove 0"],
+        ["remove 4"],
+        ["change 4"],
+        ["remove -1"],
+        ["remove 1 2"],
+        ["change 1", ""],
+        ["change 1", "date"],
+        ["change 1", "lift", ""],
+        ["change 1", "lift", "front squat"],
+        ["change 1", "weight", ""],
+        ["change 1", "weight", "0"],
+        ["change 1", "weight", "1.000"],
+        ["change 1", "weight", "100 lb"],
+        ["change 1", "reps", ""],
+        ["change 1", "reps", "5.5"],
+        ["change 1", "reps", "none"],
+        ["change 1", "rpe", ""],
+        ["change 1", "rpe", "11"],
+    ],
+)
+def test_a_mistake_changes_nothing_and_is_explained(mistake):
+    edited, before, _, shown = edit([*mistake, "done"])
+    assert edited == before
+    assert len(shown) == 2  # the list once, then the explanation
+
+
+def test_a_change_settles_the_questions_about_that_value_only():
+    note = "sqat 60x100kg"
+    sets = prepare_to_confirm(note, [ReadSet("squat", 60, 100, None, "sqat")])
+    [s], _, _, _ = edit(["change 1", "weight", "100", "done"], sets)
+    assert (s.doubtful, s.lift_question) == (("reps",), sets[0].lift_question)
+    [s], _, _, _ = edit(["change 1", "reps", "60", "change 1", "lift", "squat", "done"], [s])
+    assert [(e.lift, e.weight_kg, e.reps) for e in sets_to_save([s])] == [("squat", 100, 60)]

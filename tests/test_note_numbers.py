@@ -170,6 +170,14 @@ def test_other_notes_get_no_reminder(note):
     assert "Please check" not in describe(note, [], [])
 
 
-def test_a_range_is_not_asked_about():
+@pytest.mark.parametrize("reps", [5, 6])
+def test_a_rep_range_is_pointed_out_but_not_asked_about(reps):
+    note, sets = "squat 100kg x5-6", [ReadSet("squat", 100, reps, None, "squat")]
+    checked, asked, _ = run(note, sets, [])
+    assert ([s.reps for s in checked], asked) == ([reps], [])
+    assert describe(note, checked, []).endswith('Please check: your note says "5-6".')
+
+
+def test_a_rest_range_is_not_asked_about():
     _, asked, _ = run("squat 100kg x5, rest 3-5 min", [ReadSet("squat", 100, 5, None, "squat")], [])
     assert asked == []
