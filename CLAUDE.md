@@ -4,6 +4,8 @@
 - On FAIL, fix the real problems and call it again. Maximum 2 fix rounds.
 - Then stop and show me: what changed, the reviewer's final verdict word
   for word, anything unresolved, and 3 questions I should be able to answer.
+- Ask me the 3 questions without giving the answers. Don't start the next
+  step until I've answered them.
 - Never commit, change requirements or start the next step without my OK.
 
 ## Agents
