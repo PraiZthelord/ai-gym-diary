@@ -1,21 +1,26 @@
 """The confirmation screen: show what was read from a note before anything is saved.
 
-So far it builds the text to show, asks about unclear lifts and missing or impossible
-numbers, and lets the user change or remove sets. It saves nothing.
+It builds the text to show, asks about unclear lifts and missing or impossible numbers,
+lets the user change or remove sets, and saves only after a full "yes".
 """
 
 import re
+import sqlite3
 from collections.abc import Callable
 from dataclasses import replace
+from datetime import date
 
 from gym_diary.db import LIFTS
-from gym_diary.entry import SetToConfirm, confirm_lift
+from gym_diary.diary import add_to_day, list_sessions
+from gym_diary.entry import SetToConfirm, confirm_lift, sets_to_save
 from gym_diary.names import find_lift
 from gym_diary.note_numbers import dashed_numbers
 
 # More than this is a typing mistake.
 MAX_WEIGHT_KG = 1000
 MAX_REPS = 1000
+
+_TRACKED = "Tracked lifts: " + ", ".join(LIFTS).replace("_", " ")
 
 # A comma or a dot starts the decimals. In 1,000, 1.000 or 1,00 it may not, so those are refused.
 _WEIGHT = re.compile(r"([0-9]+(?:[.,](?!00)[0-9]{1,2})?)\s*(?:kgs?)?", re.IGNORECASE)
@@ -133,7 +138,7 @@ def _ask_lift(s: SetToConfirm, ask, show) -> str:
         lift = find_lift(answer)
         if lift:
             return lift
-        show("That isn't one of the choices. Tracked lifts: " + ", ".join(LIFTS).replace("_", " "))
+        show(f"That isn't one of the choices. {_TRACKED}")
 
 
 def _ask_for_numbers(line, s, before, ask, show) -> SetToConfirm | None:
@@ -262,7 +267,8 @@ def edit_sets(
             continue
         index = int(match[2]) - 1
         if not 0 <= index < len(sets):
-            show(f"There is no set {match[2]}.")
+            example = f'"{match[1]} 1"'
+            show(f"There is no set {match[2]}. Type the set number first, like {example}.")
             continue
         if match[1] == "remove":
             del sets[index]
@@ -270,7 +276,7 @@ def edit_sets(
             try:
                 sets[index] = _change_set(sets[index], ask)
             except ValueError as problem:
-                show(f"{problem} Nothing was changed.")
+                show(f"Nothing was changed. {problem}")
                 continue
         show("\n" + _list_sets(sets))
     return sets
@@ -282,10 +288,107 @@ def _change_set(s: SetToConfirm, ask) -> SetToConfirm:
     if choice == "lift":
         lift = find_lift(ask("Lift: "))
         if not lift:
-            raise ValueError("That isn't a tracked lift.")
+            raise ValueError(f"That isn't a tracked lift. {_TRACKED}")
         return confirm_lift(s, lift)
     for field, word, what, _, read in _NUMBERS:
         if choice == word.casefold():
             prompt = 'RPE, or "none": ' if field == "rpe" else f"{what}: "
             return _with_number(s, field, read(ask(prompt).strip().casefold()))
     raise ValueError("Please choose lift, weight, reps or rpe.")
+
+
+def confirm_and_save(
+    conn: sqlite3.Connection,
+    note: str,
+    sets: list[SetToConfirm],
+    other_exercises: list[str],
+    ask: Callable[[str], str] = input,
+    show: Callable[[str], None] = print,
+    today: date | None = None,
+) -> int | None:
+    """Show everything once more, and save the sets and the note only after a full "yes".
+
+    Returns the session id, or None if the user cancels. If saving fails, nothing is saved
+    and the user is asked again, with their corrections and date kept.
+    """
+    today = today or date.today()
+    day, problem = today, None
+    while True:
+        lines = [describe(note, sets, other_exercises), ""]
+        lines.append(f"Date: {day:%A} {day.isoformat()}" + " (today)" * (day == today))
+        lines += _about_the_day(conn, day, bool(sets))
+        if problem:  # last, so it's right above the question
+            lines += ["", problem]
+        show("\n" + "\n".join(lines))
+        problem = None
+        choices = "yes, date, edit or cancel" if sets else "yes, date or cancel"
+        answer = ask(f"\nSave this? {choices}: ").strip().casefold()
+        if answer == "yes":
+            try:
+                session_id = add_to_day(conn, day.isoformat(), sets_to_save(sets), note)
+            except (ValueError, sqlite3.Error) as error:
+                problem = f"Nothing was saved. {_explain(error)}"
+                if _is_locked(error):
+                    problem += " Close it there, then type yes again."
+            else:
+                saved = f"{_count_sets(len(sets))} and your note" if sets else "your note"
+                show(f"Saved {saved} for {day.isoformat()}.")
+                return session_id
+        elif answer == "date":
+            try:
+                day = _read_date(ask("Date, like 2026-12-27: ").strip(), today)
+            except ValueError as error:
+                problem = f"The date was not changed. {error}"
+        elif answer == "edit" and sets:
+            sets = edit_sets(sets, ask, show)
+        elif answer == "cancel":
+            show("Nothing was saved.")
+            return None
+        else:
+            problem = f"Nothing was saved yet. Please type {choices}."
+
+
+def _about_the_day(conn: sqlite3.Connection, day: date, has_sets: bool) -> list[str]:
+    """Say what the day already has, and what would be added to it."""
+    only_note = [] if has_sets else ["Only your note will be saved."]
+    try:
+        there = [s for s in list_sessions(conn) if s.date == day.isoformat()]
+    except sqlite3.Error as error:
+        return [f"Couldn't check what is already on this day. {_explain(error)}", *only_note]
+    parts = []
+    if there and there[0].sets:
+        parts.append(_count_sets(len(there[0].sets)))
+    if there and there[0].notes:
+        parts.append("a note")
+    if not parts:
+        return only_note
+    added = "the new sets and note are" if has_sets else "only your new note is"
+    return [f"This day already has {' and '.join(parts)}. That stays, and {added} added after it."]
+
+
+def _count_sets(count: int) -> str:
+    return f"{count} set{'' if count == 1 else 's'}"
+
+
+def _is_locked(error: Exception) -> bool:
+    return getattr(error, "sqlite_errorname", "").startswith(("SQLITE_BUSY", "SQLITE_LOCKED"))
+
+
+def _explain(error: Exception) -> str:
+    if _is_locked(error):
+        return "The diary is in use by another program."
+    text = str(error)
+    return f"{text[:1].upper()}{text[1:]}."
+
+
+def _read_date(answer: str, today: date) -> date:
+    try:
+        day = date.fromisoformat(answer)
+    except ValueError:
+        day = None
+    # Python also reads forms such as 20261227, which are easy to mistype.
+    if day is None or day.isoformat() != answer:
+        raise ValueError("Please type a real date, like 2026-12-27.")
+    if day > today:
+        raise ValueError("That day is in the future.")
+    return day

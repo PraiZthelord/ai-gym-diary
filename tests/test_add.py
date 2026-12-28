@@ -1,9 +1,12 @@
 import json
 from dataclasses import replace
+from datetime import date
 
 import pytest
 
-from gym_diary.add import ask_about_sets, describe, edit_sets
+from gym_diary.add import ask_about_sets, confirm_and_save, describe, edit_sets
+from gym_diary.db import connect
+from gym_diary.diary import SetEntry, add_session, list_sessions
 from gym_diary.entry import ReadSet, prepare_to_confirm, read_form, sets_to_save
 from gym_diary.scoring import RESULTS_FOLDER
 
@@ -434,36 +437,45 @@ def test_editing_ends_when_the_last_set_is_removed():
     assert edit([], [])[0] == []
 
 
+USAGE = 'Please type "change" or "remove" with a set number, or "done".'
+FIELDS = "Nothing was changed. Please choose lift, weight, reps or rpe."
+LIFT = "Nothing was changed. That isn't a tracked lift. Tracked lifts: bench, "
+WEIGHT = "Nothing was changed. Please type a weight in kg above 0"
+REPS = "Nothing was changed. Please type a whole number of reps"
+RPE = "Nothing was changed. Please type an RPE from 1 to 10"
+
+
 @pytest.mark.parametrize(
-    "mistake",
+    ("mistake", "message"),
     [
-        [""],
-        ["remove"],
-        ["change"],
-        ["remove 0"],
-        ["remove 4"],
-        ["change 4"],
-        ["remove -1"],
-        ["remove 1 2"],
-        ["change 1", ""],
-        ["change 1", "date"],
-        ["change 1", "lift", ""],
-        ["change 1", "lift", "front squat"],
-        ["change 1", "weight", ""],
-        ["change 1", "weight", "0"],
-        ["change 1", "weight", "1.000"],
-        ["change 1", "weight", "100 lb"],
-        ["change 1", "reps", ""],
-        ["change 1", "reps", "5.5"],
-        ["change 1", "reps", "none"],
-        ["change 1", "rpe", ""],
-        ["change 1", "rpe", "11"],
+        ([""], USAGE),
+        (["remove"], USAGE),
+        (["change"], USAGE),
+        (["remove -1"], USAGE),
+        (["remove 1 2"], USAGE),
+        (["remove 0"], 'There is no set 0. Type the set number first, like "remove 1".'),
+        (["remove 4"], 'There is no set 4. Type the set number first, like "remove 1".'),
+        (["change 85"], 'There is no set 85. Type the set number first, like "change 1".'),
+        (["change 1", ""], FIELDS),
+        (["change 1", "date"], FIELDS),
+        (["change 1", "lift", ""], LIFT),
+        (["change 1", "lift", "front squat"], LIFT),
+        (["change 1", "weight", ""], WEIGHT),
+        (["change 1", "weight", "0"], WEIGHT),
+        (["change 1", "weight", "1.000"], WEIGHT),
+        (["change 1", "weight", "100 lb"], WEIGHT),
+        (["change 1", "reps", ""], REPS),
+        (["change 1", "reps", "5.5"], REPS),
+        (["change 1", "reps", "none"], REPS),
+        (["change 1", "rpe", ""], RPE),
+        (["change 1", "rpe", "11"], RPE),
     ],
 )
-def test_a_mistake_changes_nothing_and_is_explained(mistake):
+def test_a_mistake_changes_nothing_and_is_explained(mistake, message):
     edited, before, _, shown = edit([*mistake, "done"])
     assert edited == before
     assert len(shown) == 2  # the list once, then the explanation
+    assert shown[1].startswith(message)
 
 
 def test_a_change_settles_the_questions_about_that_value_only():
@@ -473,3 +485,169 @@ def test_a_change_settles_the_questions_about_that_value_only():
     assert (s.doubtful, s.lift_question) == (("reps",), sets[0].lift_question)
     [s], _, _, _ = edit(["change 1", "reps", "60", "change 1", "lift", "squat", "done"], [s])
     assert [(e.lift, e.weight_kg, e.reps) for e in sets_to_save([s])] == [("squat", 100, 60)]
+
+
+TODAY = date(2026, 12, 28)  # a Monday
+NOTE = "  squat 100kg x5\n\nfelt good "
+ONE_SET = prepare_to_confirm(NOTE, [ReadSet("squat", 100, 5, None, "squat")])
+SAVED_SET = ("squat", 100, 5)
+
+
+@pytest.fixture
+def conn():
+    connection = connect(":memory:")
+    yield connection
+    connection.close()
+
+
+def save(conn, answers, sets=ONE_SET, note=NOTE, others=()):
+    """Answer the last screen with a script. An answer that is an error is raised."""
+    left, asked, shown = list(answers), [], []
+
+    def ask(prompt):
+        asked.append(prompt)
+        answer = left.pop(0)
+        if isinstance(answer, type):
+            raise answer
+        return answer
+
+    result = confirm_and_save(conn, note, list(sets), list(others), ask, shown.append, TODAY)
+    assert left == []
+    return result, asked, shown
+
+
+def diary(conn):
+    return [
+        (s.date, s.notes, [(e.lift, e.weight_kg, e.reps) for e in s.sets])
+        for s in list_sessions(conn)
+    ]
+
+
+def test_yes_saves_the_sets_and_the_exact_note_for_today(conn):
+    session_id, asked, shown = save(conn, [" YES "], others=["planks"])
+    assert diary(conn) == [("2026-12-28", NOTE, [SAVED_SET])]
+    assert session_id == list_sessions(conn)[0].id
+    assert asked == ["\nSave this? yes, date, edit or cancel: "]
+    screen_text, saved = shown
+    assert screen_text == (
+        f"\nYour note: {NOTE}\n\n1. squat, 100 kg, 5 reps\n\n"
+        "Other exercises (they stay only in your note): planks\n\n"
+        "Date: Monday 2026-12-28 (today)"
+    )
+    assert saved == "Saved 1 set and your note for 2026-12-28."
+
+
+@pytest.mark.parametrize("answer", ["", "y", "yes please", "save", "no"])
+def test_anything_but_a_full_yes_saves_nothing_and_asks_again(conn, answer):
+    result, _, shown = save(conn, [answer, "cancel"])
+    assert (result, diary(conn)) == (None, [])
+    assert shown[1].endswith("Nothing was saved yet. Please type yes, date, edit or cancel.")
+    assert shown[-1] == "Nothing was saved."
+
+
+@pytest.mark.parametrize("answers", [[KeyboardInterrupt], ["date", KeyboardInterrupt]])
+def test_ctrl_c_saves_nothing(conn, answers):
+    with pytest.raises(KeyboardInterrupt):
+        save(conn, answers)
+    assert diary(conn) == []
+
+
+@pytest.mark.parametrize(
+    ("old_sets", "old_note", "there"),
+    [
+        ([SetEntry("bench", 80, 6)], "old\n", "1 set and a note"),
+        ([SetEntry("bench", 80, 6)] * 2, "", "2 sets"),
+        ([], "old", "a note"),
+    ],
+)
+def test_a_day_that_has_something_is_added_to(conn, old_sets, old_note, there):
+    add_session(conn, "2026-12-27", old_sets, old_note)
+    _, _, shown = save(conn, ["date", "2026-12-27", "yes"])
+    joined = f"{old_note}\n{NOTE}" if old_note else NOTE
+    old = [("bench", 80, 6)] * len(old_sets)
+    assert diary(conn) == [("2026-12-27", joined, [*old, SAVED_SET])]
+    assert "already has" not in shown[0]
+    assert shown[1].endswith(
+        f"Date: Sunday 2026-12-27\nThis day already has {there}."
+        " That stays, and the new sets and note are added after it."
+    )
+
+
+@pytest.mark.parametrize(
+    ("typed", "reason"),
+    [
+        ("2026-02-30", "a real date"),
+        ("20261227", "a real date"),
+        ("27-12-2026", "a real date"),
+        ("", "a real date"),
+        ("2026-12-29", "in the future"),
+    ],
+)
+def test_a_refused_date_keeps_the_old_one(conn, typed, reason):
+    _, _, shown = save(conn, ["date", "2026-12-26", "date", typed, "yes"])
+    assert [row[0] for row in diary(conn)] == ["2026-12-26"]
+    assert "Date: Saturday 2026-12-26\n\nThe date was not changed. " in shown[2]
+    assert reason in shown[2]
+
+
+def test_the_date_can_be_changed_back_to_today(conn):
+    _, _, shown = save(conn, ["date", "2026-12-27", "date", "2026-12-28", "yes"])
+    assert [row[0] for row in diary(conn)] == ["2026-12-28"]
+    assert "(today)" not in shown[1] and "(today)" in shown[2]
+
+
+def test_a_refused_set_can_be_corrected_and_then_saved(conn):
+    note = "squat 100kg"
+    sets = prepare_to_confirm(note, [ReadSet("squat", 100, None, None, "squat")])
+    answers = ["yes", "edit", "change 1", "reps", "5", "done", "yes"]
+    _, _, shown = save(conn, answers, sets, note)
+    assert shown[1].endswith("Nothing was saved. Set 1: the weight or reps are missing.")
+    assert diary(conn) == [("2026-12-28", note, [SAVED_SET])]
+
+
+def test_only_the_note_is_saved_when_no_sets_are_left(conn):
+    add_session(conn, "2026-12-27", [SetEntry("bench", 80, 6)], "old")
+    answers = ["edit", "remove 1", "edit", "date", "2026-12-27", "yes"]
+    _, asked, shown = save(conn, answers)
+    assert diary(conn) == [("2026-12-27", f"old\n{NOTE}", [("bench", 80, 6)])]
+    assert asked[-1] == "\nSave this? yes, date or cancel: "
+    assert any(text.endswith("Only your note will be saved.") for text in shown)
+    assert "Please type yes, date or cancel." in shown[-3]
+    assert shown[-2].endswith("That stays, and only your new note is added after it.")
+    assert shown[-1] == "Saved your note for 2026-12-27."
+
+
+@pytest.mark.parametrize(
+    ("lock", "can_look"),
+    [
+        (["BEGIN IMMEDIATE"], True),
+        (["BEGIN EXCLUSIVE"], False),
+        # Only reading, which lets the sets be written but not the final commit.
+        (["BEGIN", "SELECT * FROM sessions"], True),
+    ],
+)
+def test_a_locked_diary_keeps_the_corrections_and_saves_once(tmp_path, lock, can_look):
+    conn, other = connect(tmp_path / "test.db"), connect(tmp_path / "test.db")
+    conn.execute("PRAGMA busy_timeout = 0")
+    for command in lock:
+        other.execute(command).fetchall()
+    answers = iter(["edit", "change 1", "weight", "90", "done", "yes", "yes"])
+    prompts, shown = [], []
+
+    def ask(prompt):
+        if "Nothing was saved." in shown[-1]:  # the first yes failed
+            other.rollback()
+            assert diary(other) == []
+        prompts.append(prompt)
+        return next(answers)
+
+    confirm_and_save(conn, NOTE, ONE_SET, [], ask, shown.append, TODAY)
+    assert len(prompts) == 7
+    assert shown[-2].endswith(
+        "Nothing was saved. The diary is in use by another program."
+        " Close it there, then type yes again."
+    )
+    assert ("Couldn't check what is already on this day." in shown[0]) == (not can_look)
+    assert diary(other) == [("2026-12-28", NOTE, [("squat", 90, 5)])]
+    conn.close()
+    other.close()
