@@ -1,20 +1,36 @@
-"""The confirmation screen: show what was read from a note before anything is saved.
+"""Type a training note, check what was read from it, and save it.
 
-It builds the text to show, asks about unclear lifts and missing or impossible numbers,
-lets the user change or remove sets, and saves only after a full "yes".
+It asks about unclear lifts and missing or impossible numbers, lets the user change or
+remove sets, and saves only after a full "yes".
+
+Run with: python -m gym_diary.add
+          python -m gym_diary.add --diary data/demo/fake_diary.db   (another diary)
 """
 
+import argparse
 import re
 import sqlite3
+import sys
 from collections.abc import Callable
+from contextlib import closing
 from dataclasses import replace
 from datetime import date
+from pathlib import Path
 
-from gym_diary.db import LIFTS
-from gym_diary.diary import add_to_day, list_sessions
-from gym_diary.entry import SetToConfirm, confirm_lift, sets_to_save
+from gym_diary.db import DEFAULT_DB_PATH, LIFTS, connect, is_fake
+from gym_diary.diary import Session, add_to_day, list_sessions
+from gym_diary.entry import (
+    LostLiftError,
+    SetToConfirm,
+    confirm_lift,
+    prepare_to_confirm,
+    read_form,
+    sets_to_save,
+)
+from gym_diary.llm import ModelError
 from gym_diary.names import find_lift
 from gym_diary.note_numbers import dashed_numbers
+from gym_diary.reading import fill_in_form
 
 # More than this is a typing mistake.
 MAX_WEIGHT_KG = 1000
@@ -377,7 +393,7 @@ def _is_locked(error: Exception) -> bool:
 def _explain(error: Exception) -> str:
     if _is_locked(error):
         return "The diary is in use by another program."
-    text = str(error)
+    text = str(error).rstrip(".")
     return f"{text[:1].upper()}{text[1:]}."
 
 
@@ -392,3 +408,137 @@ def _read_date(answer: str, today: date) -> date:
     if day > today:
         raise ValueError("That day is in the future.")
     return day
+
+
+def main(arguments: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(
+        prog="python -m gym_diary.add", description="Type a training note and save it."
+    )
+    parser.add_argument("--diary", type=Path, help="use this diary file instead of your own")
+    path = parser.parse_args(arguments).diary
+    # Redirected output on Windows can't hold every character, which would stop the program.
+    sys.stdout.reconfigure(errors="replace")
+    # The diary is opened first, so no note is typed for nothing if that fails.
+    try:
+        conn = _open_diary(path)
+        label, before = "FAKE" if is_fake(conn) else "Your", list_sessions(conn)
+    except sqlite3.Error as error:
+        raise SystemExit(f"Can't open the diary. {_explain(error)}") from None
+    with closing(conn):
+        try:
+            print(f"{label} diary: {path or DEFAULT_DB_PATH}")
+            _add_note(conn)
+        except (KeyboardInterrupt, EOFError):
+            raise SystemExit(f"\n{_after_stopping(conn, before)}") from None
+        except UnicodeDecodeError:  # only when the input comes from a file or a program
+            raise SystemExit("Your input can't be read as text. Nothing was saved.") from None
+
+
+def _open_diary(path: Path | None) -> sqlite3.Connection:
+    """Open the user's own diary, or another file if it already is a diary.
+
+    Opening a file adds the diary's tables to it, so anything else has to be refused first.
+    """
+    if path is None:
+        return connect(DEFAULT_DB_PATH)
+    if not path.exists():
+        raise SystemExit(f"There is no such file: {path}")
+    if not path.is_file() or not _is_diary(path):
+        raise SystemExit(f"This is not a diary: {path}")
+    return connect(path)
+
+
+def _is_diary(path: Path) -> bool:
+    """Look for the diary's tables and columns without changing the file.
+
+    Another training app can have tables with the same names, so the columns count too.
+    """
+    try:
+        with closing(sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)) as conn:
+            conn.execute("SELECT id, session_date, notes FROM sessions LIMIT 0")
+            conn.execute(
+                "SELECT id, session_id, set_number, lift, weight_kg, reps, rpe FROM sets LIMIT 0"
+            )
+    except sqlite3.DatabaseError as error:
+        # A missing table or column, or no database at all. Other problems, such as a lock,
+        # say nothing about what the file is.
+        if error.sqlite_errorname in ("SQLITE_ERROR", "SQLITE_NOTADB"):
+            return False
+        raise
+    return True
+
+
+def _add_note(conn: sqlite3.Connection) -> None:
+    note = _type_note()
+    try:
+        sets, other_exercises = _read_note(note)
+    finally:
+        # Also after a problem, or the rest of a pasted text would go to the terminal.
+        _drop_waiting_input()
+    sets, other_exercises = ask_about_sets(sets, other_exercises, input, print)
+    confirm_and_save(conn, note, sets, other_exercises, input, print)
+
+
+def _type_note() -> str:
+    print('Type or paste your note. Type "done" on its own line to finish.')
+    lines = []
+    while (line := input()).strip().casefold() != "done":
+        lines.append(line)
+    return "\n".join(lines)
+
+
+def _read_note(note: str) -> tuple[list[SetToConfirm], list[str]]:
+    """Let the model read the note. If that fails, explain why and stop."""
+    if not note.strip():
+        raise SystemExit("Your note is empty. Nothing was saved.")
+    try:
+        prepare_to_confirm(note, [])  # refuses pounds and stone without waiting for the model
+        print("\nReading your note...")
+        read = read_form(fill_in_form(note))
+        return prepare_to_confirm(note, read.sets), read.other_exercises
+    except LostLiftError as error:
+        names = ", ".join(_one_line(name) for name in error.names)
+        problem = (
+            "The model listed these tracked lifts as other exercises, so their sets would be"
+            f" lost: {names}. Try writing that part differently."
+        )
+    except (ModelError, ValueError) as error:
+        problem = str(error)
+    raise SystemExit(
+        f"Nothing was saved. Problem: {problem}\n"
+        "Copy your note from above if you want to try again."
+    )
+
+
+def _drop_waiting_input() -> None:
+    """Throw away lines that are already waiting, so they can't answer a question.
+
+    They come from a pasted text with "done" in the middle, or from typing during the wait.
+    """
+    if not sys.stdin.isatty():
+        return
+    try:
+        import msvcrt
+    except ImportError:  # not Windows
+        import termios
+
+        termios.tcflush(sys.stdin, termios.TCIFLUSH)
+        return
+    while msvcrt.kbhit():
+        msvcrt.getwch()
+
+
+def _after_stopping(conn: sqlite3.Connection, before: list[Session]) -> str:
+    """Look in the diary, because Ctrl+C can come just after the entry was saved."""
+    try:
+        changed = list_sessions(conn) != before
+    except sqlite3.Error:
+        return "Stopped. Couldn't check whether your entry was saved."
+    if not changed:
+        return "Nothing was saved."
+    # Almost certainly this entry, but another window could have saved one too.
+    return "Stopped. The diary has a new entry, probably this one. Check before you type it again."
+
+
+if __name__ == "__main__":
+    main()

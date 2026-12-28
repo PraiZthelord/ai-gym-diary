@@ -1,13 +1,19 @@
+import io
 import json
+import sqlite3
+import sys
 from dataclasses import replace
 from datetime import date
+from types import SimpleNamespace
 
 import pytest
 
+from gym_diary import add
 from gym_diary.add import ask_about_sets, confirm_and_save, describe, edit_sets
-from gym_diary.db import connect
+from gym_diary.db import connect, mark_as_fake
 from gym_diary.diary import SetEntry, add_session, list_sessions
 from gym_diary.entry import ReadSet, prepare_to_confirm, read_form, sets_to_save
+from gym_diary.llm import ModelError, ModelUnavailable
 from gym_diary.scoring import RESULTS_FOLDER
 
 # What the model really answered for the made-up practice notes, so no test needs Ollama.
@@ -651,3 +657,288 @@ def test_a_locked_diary_keeps_the_corrections_and_saves_once(tmp_path, lock, can
     assert diary(other) == [("2026-12-28", NOTE, [("squat", 90, 5)])]
     conn.close()
     other.close()
+
+
+def test_the_id_of_the_saved_session_is_returned(conn):
+    other_id = add_session(conn, "2026-12-01", [])
+    session_id, _, _ = save(conn, ["yes"])
+    assert session_id != other_id
+    assert [s.id for s in list_sessions(conn) if s.date == "2026-12-28"] == [session_id]
+
+
+def test_the_date_is_today_by_default(conn, monkeypatch):
+    class FixedDate(date):
+        @classmethod
+        def today(cls):
+            return cls(2026, 3, 4)
+
+    monkeypatch.setattr(add, "date", FixedDate)
+    confirm_and_save(conn, NOTE, ONE_SET, [], lambda _: "yes", lambda _: None)
+    assert [row[0] for row in diary(conn)] == ["2026-03-04"]
+
+
+def test_a_diary_that_cannot_be_written_is_explained(conn):
+    conn.execute("PRAGMA query_only = ON")
+    _, _, shown = save(conn, ["yes", "cancel"])
+    assert diary(conn) == []
+    assert shown[1].endswith("Nothing was saved. Attempt to write a readonly database.")
+
+
+@pytest.mark.parametrize("name", ["SQLITE_BUSY", "SQLITE_BUSY_SNAPSHOT", "SQLITE_LOCKED"])
+def test_every_kind_of_lock_gets_the_same_advice(conn, monkeypatch, name):
+    error = sqlite3.OperationalError("locked")
+    error.sqlite_errorname = name
+
+    def fail(*_):
+        raise error
+
+    monkeypatch.setattr(add, "add_to_day", fail)
+    _, _, shown = save(conn, ["yes", "cancel"])
+    assert shown[1].endswith("Close it there, then type yes again.")
+
+
+def test_an_explanation_never_ends_with_two_full_stops():
+    connection = connect(":memory:")
+    connection.close()
+    _, _, shown = save(connection, ["yes", "cancel"])
+    assert shown[1].endswith("Nothing was saved. Cannot operate on a closed database.")
+
+
+# From here on: the whole command, with a script instead of the keyboard and the model.
+CLEAR_FORM = {
+    "sets": [
+        {"name": "squat", "lift": "squat", "weight": 100, "reps": 5, "set_count": 1, "rpe": None}
+    ],
+    "other_exercises": [],
+}
+
+
+class Command:
+    def __init__(self, path, monkeypatch, capsys):
+        self.path, self.monkeypatch, self.capsys = path, monkeypatch, capsys
+        self.events = []  # the order in which things happened
+        monkeypatch.setattr(add, "DEFAULT_DB_PATH", path)
+        monkeypatch.setattr(add, "_drop_waiting_input", lambda: self.events.append("drop"))
+
+    def run(self, typed, form=CLEAR_FORM, arguments=()):
+        """Return what was shown and the message it stopped with, or None if it just ended."""
+        left = list(typed)
+
+        def type_next(prompt=""):
+            self.events.append(prompt or "note")
+            answer = left.pop(0)
+            if isinstance(answer, type):
+                raise answer
+            return answer
+
+        def read(note):
+            self.events.append("model")
+            if isinstance(form, (Exception, type)):
+                raise form
+            return form
+
+        self.monkeypatch.setattr("builtins.input", type_next)
+        self.monkeypatch.setattr(add, "fill_in_form", read)
+        stopped = None
+        try:
+            add.main(list(arguments))
+        except SystemExit as error:
+            stopped = error.code
+        assert left == []
+        return self.capsys.readouterr().out, stopped
+
+    def saved(self):
+        conn = connect(self.path)
+        try:
+            return [(notes, sets) for _, notes, sets in diary(conn)]
+        finally:
+            conn.close()
+
+
+@pytest.fixture
+def command(tmp_path, monkeypatch, capsys):
+    return Command(tmp_path / "own.db", monkeypatch, capsys)
+
+
+def test_a_clear_note_only_needs_a_yes(command):
+    shown, stopped = command.run(["  squat 100kg x5", "", "felt good ", " DONE", "yes"])
+    assert stopped is None
+    assert command.saved() == [("  squat 100kg x5\n\nfelt good ", [SAVED_SET])]
+    assert shown.startswith(f"Your diary: {command.path}\n")
+    # Waiting input is dropped after the model has answered and before the first question.
+    assert command.events[-3:] == [
+        "model",
+        "drop",
+        "\nSave this? yes, date, edit or cancel: ",
+    ]
+
+
+def test_the_questions_come_before_the_last_screen(command):
+    case = CASES["t10"]
+    shown, _ = command.run([case["text"], "done", "other", "yes"], case["answer"])
+    assert command.saved() == [(case["text"], [("lat_pulldown", 52.5, 8)])]
+    assert "Other exercises (they stay only in your note): rowing machine" in shown
+
+
+def test_another_diary_can_be_used_and_a_fake_one_is_labelled(command, tmp_path):
+    path = tmp_path / "fake.db"
+    conn = connect(path)
+    mark_as_fake(conn)
+    shown, _ = command.run(["squat 100kg x5", "done", "yes"], arguments=["--diary", str(path)])
+    assert shown.startswith(f"FAKE diary: {path}\n")
+    assert [row[1:] for row in diary(conn)] == [("squat 100kg x5", [SAVED_SET])]
+    conn.close()
+    assert not command.path.exists()
+
+
+def test_a_file_that_is_not_a_diary_is_refused_and_not_changed(command, tmp_path):
+    # Other programs, some with the same table names. The last one only lacks the RPE.
+    sessions = "CREATE TABLE sessions (id, session_date, notes);"
+    others = {
+        "recipes.db": "CREATE TABLE recipes (name)",
+        "one_table.db": sessions,
+        "app.db": "CREATE TABLE sessions (id, started); CREATE TABLE sets (id, lift)",
+        "close.db": f"{sessions} CREATE TABLE sets"
+        " (id, session_id, set_number, lift, weight_kg, reps)",
+    }
+    for name, tables in others.items():
+        other = sqlite3.connect(tmp_path / name)
+        other.executescript(tables)
+        other.close()
+    (tmp_path / "empty.db").touch()
+    (tmp_path / "text.txt").write_text("squat 100kg x5" * 100, encoding="utf-8")
+    for name in (*others, "empty.db", "text.txt"):
+        path = tmp_path / name
+        before = path.read_bytes()
+        assert (
+            command.run([], arguments=["--diary", str(path)])[1] == f"This is not a diary: {path}"
+        )
+        assert path.read_bytes() == before
+    assert "not a diary" in command.run([], arguments=["--diary", str(tmp_path)])[1]
+
+
+def test_a_missing_file_is_refused_and_not_created(command, tmp_path):
+    path = tmp_path / "typo.db"
+    assert "no such file" in command.run([], arguments=["--diary", str(path)])[1]
+    assert not path.exists()
+
+
+@pytest.mark.parametrize("lock", ["BEGIN IMMEDIATE", "BEGIN EXCLUSIVE"])
+@pytest.mark.parametrize("named", [True, False])
+def test_a_locked_diary_stops_before_the_note_is_typed(command, monkeypatch, lock, named):
+    other = connect(command.path)
+    other.execute(lock)
+    real_connect = sqlite3.connect
+    monkeypatch.setattr(sqlite3, "connect", lambda *a, **k: real_connect(*a, **k, timeout=0))
+    _, stopped = command.run([], arguments=["--diary", str(command.path)] if named else [])
+    assert stopped == "Can't open the diary. The diary is in use by another program."
+    other.close()
+
+
+@pytest.mark.parametrize("typed", [["done"], ["", "  ", "done"]])
+def test_an_empty_note_never_reaches_the_model(command, typed):
+    _, stopped = command.run(typed)
+    assert stopped == "Your note is empty. Nothing was saved."
+    assert "model" not in command.events
+    assert command.saved() == []
+
+
+@pytest.mark.parametrize("note", ["squat 225 lb x5", "bench 12 stone x5"])
+def test_pounds_and_stone_never_reach_the_model(command, note):
+    _, stopped = command.run([note, "done"])
+    assert "Nothing was saved. Problem: The diary only takes kg." in stopped
+    assert "model" not in command.events
+    assert command.saved() == []
+
+
+@pytest.mark.parametrize(
+    ("form", "problem"),
+    [
+        (ModelError("the answer got cut off"), "Problem: the answer got cut off\n"),
+        (ModelUnavailable("Run: ollama pull m"), "Problem: Run: ollama pull m\n"),
+        ({"sets": []}, "Problem: the form must have two lists"),
+        (CASES["t04"]["answer"], "their sets would be lost: chest flys. Try writing"),
+    ],
+)
+def test_an_unusable_answer_is_explained_and_saves_nothing(command, form, problem):
+    _, stopped = command.run(["squat 100kg x5", "done"], form)
+    assert stopped.startswith("Nothing was saved. ") and problem in stopped
+    assert stopped.endswith("Copy your note from above if you want to try again.")
+    assert command.events[-1] == "drop"
+    assert command.saved() == []
+
+
+@pytest.mark.parametrize("stop", [KeyboardInterrupt, EOFError])
+@pytest.mark.parametrize("typed", [[], ["squat 100kg x5"], ["squat 100kg x5", "done"]])
+def test_stopping_at_any_question_saves_nothing(command, stop, typed):
+    assert command.run([*typed, stop])[1] == "\nNothing was saved."
+    assert command.saved() == []
+
+
+def test_stopping_while_the_model_reads_saves_nothing(command):
+    _, stopped = command.run(["squat 100kg x5", "done"], KeyboardInterrupt)
+    assert stopped == "\nNothing was saved."
+
+
+def test_stopping_just_after_saving_says_so(command, monkeypatch):
+    def interrupted(*args):
+        confirm_and_save(*args)
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(add, "confirm_and_save", interrupted)
+    _, stopped = command.run(["squat 100kg x5", "done", "yes"])
+    assert stopped.startswith("\nStopped. The diary has a new entry, probably this one.")
+    assert len(command.saved()) == 1
+
+
+def test_stopping_says_so_if_the_diary_cannot_be_checked(command, monkeypatch):
+    answers = [[]]  # the first look works
+
+    def look(_):
+        if answers:
+            return answers.pop()
+        raise sqlite3.OperationalError("disk I/O error")
+
+    monkeypatch.setattr(add, "list_sessions", look)
+    _, stopped = command.run([KeyboardInterrupt])
+    assert stopped == "\nStopped. Couldn't check whether your entry was saved."
+
+
+def test_a_diary_that_fails_just_after_opening_is_explained(command, monkeypatch):
+    def fail(_):
+        raise sqlite3.OperationalError("disk I/O error")
+
+    monkeypatch.setattr(add, "list_sessions", fail)
+    assert command.run([])[1] == "Can't open the diary. Disk I/O error."
+
+
+def test_input_that_is_not_text_is_explained(command):
+    class NotText(UnicodeDecodeError):
+        def __init__(self):
+            super().__init__("utf-8", b"\xff", 0, 1, "invalid start byte")
+
+    assert command.run([NotText])[1] == "Your input can't be read as text. Nothing was saved."
+
+
+def test_exercises_the_model_calls_other_are_shown(command):
+    form = CLEAR_FORM | {"other_exercises": ["planks"]}
+    shown, _ = command.run(["squat 100kg x5, planks", "done", "yes"], form)
+    assert "Other exercises (they stay only in your note): planks" in shown
+
+
+def test_unusual_characters_do_not_stop_redirected_output(command, monkeypatch):
+    # As on Windows when the output goes to a file.
+    monkeypatch.setattr(sys, "stdout", io.TextIOWrapper(io.BytesIO(), encoding="cp1252"))
+    note = "squat 100kg x5 \u2192 \U0001f4aa"
+    assert command.run([note, "done", "yes"])[1] is None
+    assert command.saved() == [(note, [SAVED_SET])]
+
+
+@pytest.mark.parametrize(("in_a_terminal", "left"), [(True, ""), (False, "yes\r")])
+def test_waiting_keys_are_only_dropped_in_a_terminal(monkeypatch, in_a_terminal, left):
+    waiting = list("yes\r")
+    keyboard = SimpleNamespace(kbhit=lambda: bool(waiting), getwch=lambda: waiting.pop(0))
+    monkeypatch.setitem(sys.modules, "msvcrt", keyboard)
+    monkeypatch.setattr(sys, "stdin", SimpleNamespace(isatty=lambda: in_a_terminal))
+    add._drop_waiting_input()
+    assert "".join(waiting) == left
