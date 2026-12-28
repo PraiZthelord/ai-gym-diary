@@ -11,7 +11,7 @@ import argparse
 import re
 import sqlite3
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from contextlib import closing
 from dataclasses import replace
 from datetime import date
@@ -27,7 +27,7 @@ from gym_diary.entry import (
     read_form,
     sets_to_save,
 )
-from gym_diary.llm import ModelError
+from gym_diary.llm import ModelError, ModelUnavailable
 from gym_diary.names import find_lift
 from gym_diary.note_numbers import dashed_numbers
 from gym_diary.reading import fill_in_form
@@ -45,9 +45,18 @@ _RPE = re.compile(r"[0-9]{1,2}(?:[.,][0-9])?")
 _EDIT = re.compile(r"(change|remove)\s+([0-9]{1,4})")
 
 
-def describe(note: str, sets: list[SetToConfirm], other_exercises: list[str]) -> str:
-    """The user's own note, every set on its own line, and the exercises that aren't tracked."""
-    lines = [f"Your note: {note}", ""]
+def describe(
+    note: str,
+    sets: list[SetToConfirm],
+    other_exercises: list[str],
+    earlier: Sequence[str] = (),
+) -> str:
+    """The user's own note, every set on its own line, and the exercises that aren't tracked.
+
+    Earlier versions of a retyped note are only shown. Nothing is read from them.
+    """
+    lines = ["Earlier versions, saved above your note:", *earlier, ""] if earlier else []
+    lines += [f"Your note: {note}", ""]
     lines.append(_list_sets(sets))
     if other_exercises:
         names = ", ".join(_one_line(name) for name in other_exercises)
@@ -321,16 +330,18 @@ def confirm_and_save(
     ask: Callable[[str], str] = input,
     show: Callable[[str], None] = print,
     today: date | None = None,
+    earlier: Sequence[str] = (),
 ) -> int | None:
     """Show everything once more, and save the sets and the note only after a full "yes".
 
+    Earlier versions of the note are saved above it, oldest first.
     Returns the session id, or None if the user cancels. If saving fails, nothing is saved
     and the user is asked again, with their corrections and date kept.
     """
     today = today or date.today()
     day, problem = today, None
     while True:
-        lines = [describe(note, sets, other_exercises), ""]
+        lines = [describe(note, sets, other_exercises, earlier), ""]
         lines.append(f"Date: {day:%A} {day.isoformat()}" + " (today)" * (day == today))
         lines += _about_the_day(conn, day, bool(sets))
         if problem:  # last, so it's right above the question
@@ -341,7 +352,8 @@ def confirm_and_save(
         answer = ask(f"\nSave this? {choices}: ").strip().casefold()
         if answer == "yes":
             try:
-                session_id = add_to_day(conn, day.isoformat(), sets_to_save(sets), note)
+                text = "\n".join([*earlier, note])
+                session_id = add_to_day(conn, day.isoformat(), sets_to_save(sets), text)
             except (ValueError, sqlite3.Error) as error:
                 problem = f"Nothing was saved. {_explain(error)}"
                 if _is_locked(error):
@@ -424,6 +436,8 @@ def main(arguments: list[str] | None = None) -> None:
         label, before = "FAKE" if is_fake(conn) else "Your", list_sessions(conn)
     except sqlite3.Error as error:
         raise SystemExit(f"Can't open the diary. {_explain(error)}") from None
+    except KeyboardInterrupt:
+        raise SystemExit("\nNothing was saved.") from None
     with closing(conn):
         try:
             print(f"{label} diary: {path or DEFAULT_DB_PATH}")
@@ -459,6 +473,7 @@ def _is_diary(path: Path) -> bool:
             conn.execute(
                 "SELECT id, session_id, set_number, lift, weight_kg, reps, rpe FROM sets LIMIT 0"
             )
+            conn.execute("SELECT name FROM lifts LIMIT 0")
     except sqlite3.DatabaseError as error:
         # A missing table or column, or no database at all. Other problems, such as a lock,
         # say nothing about what the file is.
@@ -469,18 +484,40 @@ def _is_diary(path: Path) -> bool:
 
 
 def _add_note(conn: sqlite3.Connection) -> None:
-    note = _type_note()
-    try:
-        sets, other_exercises = _read_note(note)
-    finally:
-        # Also after a problem, or the rest of a pasted text would go to the terminal.
-        _drop_waiting_input()
+    """Ask for a note until one can be used, then check and save it.
+
+    The sets only come from the newest version, but every version is kept.
+    """
+    print('Type or paste your note. Type "done" on its own line to finish.')
+    earlier = []
+    while True:
+        note = _type_note()
+        # A version that is typed again counts as the newest, and is kept once.
+        earlier = [version for version in earlier if version != note]
+        try:
+            sets, other_exercises = _read_note(note)
+            break
+        except ModelUnavailable as error:  # typing the note again wouldn't help
+            raise SystemExit(
+                f"Nothing was saved. Problem: {error}\n"
+                "Copy your note from above if you want to try again."
+            ) from None
+        except (ModelError, ValueError) as error:
+            print(f"Can't use this note: {_why_unusable(error)}")
+        finally:
+            # Also after a problem, or the rest of a pasted text would go into the next note.
+            _drop_waiting_input()
+        if note.strip():
+            earlier.append(note)
+        print(
+            '\nType the note again, a bit differently if you can, then "done".'
+            " Ctrl+C stops without saving."
+        )
     sets, other_exercises = ask_about_sets(sets, other_exercises, input, print)
-    confirm_and_save(conn, note, sets, other_exercises, input, print)
+    confirm_and_save(conn, note, sets, other_exercises, input, print, earlier=earlier)
 
 
 def _type_note() -> str:
-    print('Type or paste your note. Type "done" on its own line to finish.')
     lines = []
     while (line := input()).strip().casefold() != "done":
         lines.append(line)
@@ -488,25 +525,22 @@ def _type_note() -> str:
 
 
 def _read_note(note: str) -> tuple[list[SetToConfirm], list[str]]:
-    """Let the model read the note. If that fails, explain why and stop."""
+    """Let the model read the note. A ModelError or ValueError says why it can't be used."""
     if not note.strip():
-        raise SystemExit("Your note is empty. Nothing was saved.")
-    try:
-        prepare_to_confirm(note, [])  # refuses pounds and stone without waiting for the model
-        print("\nReading your note...")
-        read = read_form(fill_in_form(note))
-        return prepare_to_confirm(note, read.sets), read.other_exercises
-    except LostLiftError as error:
-        names = ", ".join(_one_line(name) for name in error.names)
-        problem = (
-            "The model listed these tracked lifts as other exercises, so their sets would be"
-            f" lost: {names}. Try writing that part differently."
-        )
-    except (ModelError, ValueError) as error:
-        problem = str(error)
-    raise SystemExit(
-        f"Nothing was saved. Problem: {problem}\n"
-        "Copy your note from above if you want to try again."
+        raise ValueError("It is empty.")
+    prepare_to_confirm(note, [])  # refuses pounds and stone without waiting for the model
+    print("\nReading your note...")
+    read = read_form(fill_in_form(note))
+    return prepare_to_confirm(note, read.sets), read.other_exercises
+
+
+def _why_unusable(error: Exception) -> str:
+    if not isinstance(error, LostLiftError):
+        return str(error)
+    names = ", ".join(_one_line(name) for name in error.names)
+    return (
+        "The model listed these tracked lifts as other exercises, so their sets would be"
+        f" lost: {names}."
     )
 
 

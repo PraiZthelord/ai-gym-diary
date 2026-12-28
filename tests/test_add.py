@@ -717,12 +717,16 @@ class Command:
     def __init__(self, path, monkeypatch, capsys):
         self.path, self.monkeypatch, self.capsys = path, monkeypatch, capsys
         self.events = []  # the order in which things happened
+        self.read = []  # the notes the model got
         monkeypatch.setattr(add, "DEFAULT_DB_PATH", path)
         monkeypatch.setattr(add, "_drop_waiting_input", lambda: self.events.append("drop"))
 
     def run(self, typed, form=CLEAR_FORM, arguments=()):
-        """Return what was shown and the message it stopped with, or None if it just ended."""
-        left = list(typed)
+        """Return what was shown and the message it stopped with, or None if it just ended.
+
+        The form is what the model answers, or a list with one answer for each attempt.
+        """
+        left, forms = list(typed), list(form) if isinstance(form, list) else [form]
 
         def type_next(prompt=""):
             self.events.append(prompt or "note")
@@ -733,9 +737,11 @@ class Command:
 
         def read(note):
             self.events.append("model")
-            if isinstance(form, (Exception, type)):
-                raise form
-            return form
+            self.read.append(note)
+            answer = forms.pop(0)
+            if isinstance(answer, (Exception, type)):
+                raise answer
+            return answer
 
         self.monkeypatch.setattr("builtins.input", type_next)
         self.monkeypatch.setattr(add, "fill_in_form", read)
@@ -792,14 +798,17 @@ def test_another_diary_can_be_used_and_a_fake_one_is_labelled(command, tmp_path)
 
 
 def test_a_file_that_is_not_a_diary_is_refused_and_not_changed(command, tmp_path):
-    # Other programs, some with the same table names. The last one only lacks the RPE.
+    # Other programs, some with the same table names. The last three only lack one thing.
     sessions = "CREATE TABLE sessions (id, session_date, notes);"
+    sets = "CREATE TABLE sets (id, session_id, set_number, lift, weight_kg, reps, rpe);"
+    lifts = "CREATE TABLE lifts (name);"
     others = {
         "recipes.db": "CREATE TABLE recipes (name)",
         "one_table.db": sessions,
         "app.db": "CREATE TABLE sessions (id, started); CREATE TABLE sets (id, lift)",
-        "close.db": f"{sessions} CREATE TABLE sets"
-        " (id, session_id, set_number, lift, weight_kg, reps)",
+        "no_rpe.db": sessions + lifts + sets.replace(", rpe", ""),
+        "no_notes.db": sessions.replace(", notes", "") + lifts + sets,
+        "no_lifts.db": sessions + sets,
     }
     for name, tables in others.items():
         other = sqlite3.connect(tmp_path / name)
@@ -837,35 +846,100 @@ def test_a_locked_diary_stops_before_the_note_is_typed(command, monkeypatch, loc
 
 @pytest.mark.parametrize("typed", [["done"], ["", "  ", "done"]])
 def test_an_empty_note_never_reaches_the_model(command, typed):
-    _, stopped = command.run(typed)
-    assert stopped == "Your note is empty. Nothing was saved."
-    assert "model" not in command.events
-    assert command.saved() == []
+    shown, stopped = command.run([*typed, KeyboardInterrupt])
+    assert "Can't use this note: It is empty.\n\nType the note again" in shown
+    assert (stopped, command.read, command.saved()) == ("\nNothing was saved.", [], [])
 
 
 @pytest.mark.parametrize("note", ["squat 225 lb x5", "bench 12 stone x5"])
 def test_pounds_and_stone_never_reach_the_model(command, note):
-    _, stopped = command.run([note, "done"])
-    assert "Nothing was saved. Problem: The diary only takes kg." in stopped
-    assert "model" not in command.events
-    assert command.saved() == []
+    shown, stopped = command.run([note, "done", KeyboardInterrupt])
+    assert "Can't use this note: The diary only takes kg." in shown
+    assert (stopped, command.read, command.saved()) == ("\nNothing was saved.", [], [])
 
 
 @pytest.mark.parametrize(
     ("form", "problem"),
     [
-        (ModelError("the answer got cut off"), "Problem: the answer got cut off\n"),
-        (ModelUnavailable("Run: ollama pull m"), "Problem: Run: ollama pull m\n"),
-        ({"sets": []}, "Problem: the form must have two lists"),
-        (CASES["t04"]["answer"], "their sets would be lost: chest flys. Try writing"),
+        (ModelError("the answer got cut off"), "the answer got cut off\n"),
+        ({"sets": []}, "the form must have two lists"),
+        (CASES["t04"]["answer"], "their sets would be lost: chest flys.\n"),
     ],
 )
-def test_an_unusable_answer_is_explained_and_saves_nothing(command, form, problem):
-    _, stopped = command.run(["squat 100kg x5", "done"], form)
-    assert stopped.startswith("Nothing was saved. ") and problem in stopped
-    assert stopped.endswith("Copy your note from above if you want to try again.")
+def test_after_an_unusable_answer_the_note_can_be_typed_again(command, form, problem):
+    typed = ["squat 100kg five", "done", "squat 100kg x5", "done", "yes"]
+    shown, stopped = command.run(typed, [form, CLEAR_FORM])
+    assert stopped is None
+    assert "Can't use this note: " in shown and problem in shown
+    assert command.read == ["squat 100kg five", "squat 100kg x5"]
+    assert command.events.count("drop") == 2
+    assert command.saved() == [("squat 100kg five\nsquat 100kg x5", [SAVED_SET])]
+
+
+@pytest.mark.parametrize("before", [[], ["squat 100 lb x5", "done"]])
+def test_without_ollama_it_stops_at_any_attempt(command, before):
+    problem = ModelUnavailable("Run: ollama pull m")
+    _, stopped = command.run([*before, "squat 100kg x5", "done"], problem)
+    assert stopped == (
+        "Nothing was saved. Problem: Run: ollama pull m\n"
+        "Copy your note from above if you want to try again."
+    )
     assert command.events[-1] == "drop"
     assert command.saved() == []
+
+
+def test_every_version_is_shown_and_saved_oldest_first(command):
+    typed = ["squat 225 lb x5-6", "done", "done", " squat 16 stone x5", "", "done"]
+    shown, _ = command.run([*typed, "squat 100kg x5", "done", "yes"])
+    assert command.read == ["squat 100kg x5"]
+    versions = "squat 225 lb x5-6\n squat 16 stone x5\n"
+    assert (
+        f"\nEarlier versions, saved above your note:\n{versions}\n\n"
+        "Your note: squat 100kg x5\n\n1. squat, 100 kg, 5 reps\n\nDate: "
+    ) in shown  # and no reminder about the 5-6 of an earlier version
+    assert command.saved() == [(f"{versions}\nsquat 100kg x5", [SAVED_SET])]
+
+
+def test_the_same_version_is_saved_once(command):
+    # As after a timeout, when the same note can work the second time.
+    note, other = "squat 100kg x5", "squat 100 kg for 5"
+    typed = [note, "done", other, "done", note, "done", "yes"]
+    shown, _ = command.run(typed, [ModelError("no answer"), ModelError("no answer"), CLEAR_FORM])
+    assert command.read == [note, other, note]
+    assert command.saved() == [(f"{other}\n{note}", [SAVED_SET])]
+    typed = [note, "done", note, "done", "yes"]
+    shown, _ = command.run(typed, [ModelError("no answer"), CLEAR_FORM])
+    assert "Earlier versions" not in shown
+
+
+def test_numbers_of_an_earlier_version_are_not_trusted(command):
+    form = {"sets": [CLEAR_FORM["sets"][0] | {"weight": 110}], "other_exercises": []}
+    typed = ["squat 110 lb x5", "done", "squat 100kg x5", "done", "100", "yes"]
+    shown, _ = command.run(typed, form)
+    assert "Please check the weight" in shown
+    assert command.saved()[0][1] == [SAVED_SET]
+
+
+def test_the_unit_of_an_earlier_version_does_not_count(command):
+    typed = ["squat 100kg x5", "done", "squat 100 x5", "done", "cancel"]
+    shown, _ = command.run(typed, [ModelError("no answer"), CLEAR_FORM])
+    assert "(kg assumed)" in shown
+
+
+@pytest.mark.parametrize("stop", [KeyboardInterrupt, EOFError])
+@pytest.mark.parametrize("typed", [[], ["squat 100kg x5"]])
+def test_stopping_while_retyping_saves_nothing(command, stop, typed):
+    _, stopped = command.run(["squat 225 lb x5", "done", *typed, stop])
+    assert (stopped, command.saved()) == ("\nNothing was saved.", [])
+
+
+@pytest.mark.parametrize("function", ["_open_diary", "list_sessions"])
+def test_stopping_while_the_diary_opens(command, monkeypatch, function):
+    def interrupted(_):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(add, function, interrupted)
+    assert command.run([]) == ("", "\nNothing was saved.")
 
 
 @pytest.mark.parametrize("stop", [KeyboardInterrupt, EOFError])
@@ -881,8 +955,8 @@ def test_stopping_while_the_model_reads_saves_nothing(command):
 
 
 def test_stopping_just_after_saving_says_so(command, monkeypatch):
-    def interrupted(*args):
-        confirm_and_save(*args)
+    def interrupted(*args, **others):
+        confirm_and_save(*args, **others)
         raise KeyboardInterrupt
 
     monkeypatch.setattr(add, "confirm_and_save", interrupted)
