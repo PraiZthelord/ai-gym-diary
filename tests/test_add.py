@@ -46,6 +46,9 @@ def screen_for(case_id):
             """\
 Your note: shoulder felt weird so I skipped bench and went home
 
+'shoulder felt weird so I skipped bench and went home' (which lift?), 1 set: ? kg x ?
+Compare this with your note before you type yes.
+
 1. 'shoulder felt weird so I skipped bench and went home' (which lift?), \
 weight missing, reps missing""",
         ),
@@ -53,6 +56,10 @@ weight missing, reps missing""",
             "p08",
             """\
 Your note: squat 62.5x6, 72.5x4, then leg curls 3x12 at 35
+
+squat, 2 sets: 62.5 kg x 6; 72.5 kg x 4
+leg curl, 3 sets: 35 kg x 12, 12, 12
+Compare this with your note before you type yes.
 
 1. squat, 62.5 kg, 6 reps (kg assumed)
 2. squat, 72.5 kg, 4 reps (kg assumed)
@@ -65,12 +72,18 @@ Your note: squat 62.5x6, 72.5x4, then leg curls 3x12 at 35
             """\
 Your note: bech pres 47,5kg x4 finally!!
 
+'bech pres' (overhead press?), 1 set: 47.5 kg x 4
+Compare this with your note before you type yes.
+
 1. 'bech pres' (overhead press?), 47.5 kg, 4 reps""",
         ),
         (
             "p20",
             """\
 Your note: calf raises 3x20 and planks, nothing else
+
+'calf raises' (which lift?), 3 sets: ? kg x 20, 20, 20
+Compare this with your note before you type yes.
 
 1. 'calf raises' (which lift?), weight missing, 20 reps
 2. 'calf raises' (which lift?), weight missing, 20 reps
@@ -82,6 +95,10 @@ Other exercises (they stay only in your note): planks""",
             "t10",
             """\
 Your note: rowing machine 10 min, then lat pulldown 52.5kg for 8
+
+'rowing machine' (which lift?), 1 set: ? kg x ?
+lat pulldown, 1 set: 52.5 kg x 8
+Compare this with your note before you type yes.
 
 1. 'rowing machine' (which lift?), weight missing, reps missing
 2. lat pulldown, 52.5 kg, 8 reps""",
@@ -118,9 +135,30 @@ def test_note_is_shown_exactly_but_names_stay_on_one_line():
         note, ReadSet("bench", 80, 5, None, "bech\n pres"), others=["planks\n and dips", "abs"]
     )
     assert shown == (
-        f"Your note: {note}\n\n1. 'bech pres' (bench?), 80 kg, 5 reps\n\n"
+        f"Your note: {note}\n\n'bech pres' (bench?), 1 set: 80 kg x 5\n"
+        "Compare this with your note before you type yes.\n\n"
+        "1. 'bech pres' (bench?), 80 kg, 5 reps\n\n"
         "Other exercises (they stay only in your note): planks and dips, abs"
     )
+
+
+def lift_lines(*sets):
+    """The lines between the note and the request to compare them."""
+    return screen("note", *sets).split("\n\n")[1].splitlines()[:-1]
+
+
+def test_every_set_of_a_lift_is_on_one_line():
+    bench = ReadSet("bench", 70, 8, None)
+    assert lift_lines(bench, bench, bench, bench) == ["bench?, 4 sets: 70 kg x 8, 8, 8, 8"]
+
+
+def test_a_lift_done_twice_keeps_one_line_and_the_order_of_its_sets():
+    squats = [ReadSet("squat", w, r, None) for w, r in ((60, 8), (70, 5), (70, 4), (60, 12))]
+    curl = ReadSet("leg_curl", 32.5, 10, 9)
+    assert lift_lines(*squats[:2], curl, *squats[2:]) == [
+        "squat?, 4 sets: 60 kg x 8; 70 kg x 5, 4; 60 kg x 12",
+        "leg curl?, 1 set: 32.5 kg x 10",
+    ]
 
 
 def test_words_that_are_not_in_the_note_are_not_quoted():
@@ -542,7 +580,8 @@ def test_yes_saves_the_sets_and_the_exact_note_for_today(conn):
     assert asked == ["\nSave this? yes, date, edit or cancel: "]
     screen_text, saved = shown
     assert screen_text == (
-        f"\nYour note: {NOTE}\n\n1. squat, 100 kg, 5 reps\n\n"
+        f"\nYour note: {NOTE}\n\nsquat, 1 set: 100 kg x 5\n"
+        "Compare this with your note before you type yes.\n\n1. squat, 100 kg, 5 reps\n\n"
         "Other exercises (they stay only in your note): planks\n\n"
         "Date: Monday 2026-12-28 (today)"
     )
@@ -617,6 +656,19 @@ def test_a_refused_set_can_be_corrected_and_then_saved(conn):
     assert diary(conn) == [("2026-12-28", note, [SAVED_SET])]
 
 
+def test_the_lift_lines_follow_an_edit(conn):
+    note = "bench 70kg 8, 8, 7"
+    sets = prepare_to_confirm(note, [ReadSet("bench", 70, 8, None, "bench")] * 3)
+    answers = ["edit", "change 3", "reps", "7", "done", "edit", "remove 1", "done", "cancel"]
+    _, _, shown = save(conn, answers, sets, note)
+    lines = [text.splitlines()[3] for text in shown if text.startswith("\nYour note:")]
+    assert lines == [
+        "bench, 3 sets: 70 kg x 8, 8, 8",
+        "bench, 3 sets: 70 kg x 8, 8, 7",
+        "bench, 2 sets: 70 kg x 8, 7",
+    ]
+
+
 def test_only_the_note_is_saved_when_no_sets_are_left(conn):
     add_session(conn, "2026-12-27", [SetEntry("bench", 80, 6)], "old")
     answers = ["edit", "remove 1", "edit", "date", "2026-12-27", "yes"]
@@ -624,6 +676,7 @@ def test_only_the_note_is_saved_when_no_sets_are_left(conn):
     assert diary(conn) == [("2026-12-27", f"old\n{NOTE}", [("bench", 80, 6)])]
     assert asked[-1] == "\nSave this? yes, date or cancel: "
     assert any(text.endswith("Only your note will be saved.") for text in shown)
+    assert "Compare this" in shown[0] and "Compare this" not in shown[-2]
     assert "Please type yes, date or cancel." in shown[-3]
     assert shown[-2].endswith("That stays, and only your new note is added after it.")
     assert shown[-1] == "Saved your note for 2026-12-27."
@@ -901,7 +954,8 @@ def test_every_version_is_shown_and_saved_oldest_first(command):
     versions = "squat 225 lb x5-6\n squat 16 stone x5\n"
     assert (
         f"\nEarlier versions, saved above your note:\n{versions}\n\n"
-        "Your note: squat 100kg x5\n\n1. squat, 100 kg, 5 reps\n\nDate: "
+        "Your note: squat 100kg x5\n\nsquat, 1 set: 100 kg x 5\n"
+        "Compare this with your note before you type yes.\n\n1. squat, 100 kg, 5 reps\n\nDate: "
     ) in shown  # and no reminder about the 5-6 of an earlier version
     assert command.saved() == [(f"{versions}\nsquat 100kg x5", [SAVED_SET])]
 
@@ -1084,7 +1138,8 @@ def test_the_same_weights_twice_are_two_questions():
         rows(2, 30) + rows(3, 35),
         rows(2, 30) + rows(2, 35, reps=10),
         rows(2, 30, rpe=7) + rows(2, 35, rpe=9),
-        rows(2, 30) + rows(2, 35, name="leg curl", lift="leg_curl"),
+        rows(2, 30) + rows(2, 35, name="leg curl"),
+        rows(2, 30) + rows(2, 35, lift="leg_curl"),
         rows(2, 30, None),
     ],
 )
@@ -1100,3 +1155,11 @@ def test_the_set_count_question_comes_first_and_the_answer_is_saved(command):
     assert command.saved() == [(note, [("squat", w, 8) for w in (60, 70, 80)])]
     assert shown.index("Did you do:") < shown.index("Your note:")
     assert command.events.index("drop") < command.events.index("Type 1 or 2: ")
+
+
+def test_the_set_count_question_comes_before_the_lift_question(command):
+    row = CLEAR_FORM["sets"][0] | {"name": "sqt", "lift": None, "reps": 8, "set_count": 2}
+    form = {"sets": [row | {"weight": w} for w in (60, 70)], "other_exercises": []}
+    shown, _ = command.run(["sqt 2x8 60kg 70kg", "done", "1", "squat", "yes"], form)
+    assert shown.index("Did you do:") < shown.index("Which lift is 'sqt'?")
+    assert [sets for _, sets in command.saved()] == [[("squat", 60, 8), ("squat", 70, 8)]]

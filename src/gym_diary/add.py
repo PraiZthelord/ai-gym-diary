@@ -52,12 +52,15 @@ def describe(
     other_exercises: list[str],
     earlier: Sequence[str] = (),
 ) -> str:
-    """The user's own note, every set on its own line, and the exercises that aren't tracked.
+    """The user's own note, one line per lift to compare with it, every set, and the
+    exercises that aren't tracked.
 
     Earlier versions of a retyped note are only shown. Nothing is read from them.
     """
     lines = ["Earlier versions, saved above your note:", *earlier, ""] if earlier else []
     lines += [f"Your note: {note}", ""]
+    if sets:
+        lines += [*_list_lifts(sets), "Compare this with your note before you type yes.", ""]
     lines.append(_list_sets(sets))
     if other_exercises:
         names = ", ".join(_one_line(name) for name in other_exercises)
@@ -66,6 +69,21 @@ def describe(
     if dashed:
         lines += ["", f"Please check: your note says {dashed}."]
     return "\n".join(lines)
+
+
+def _list_lifts(sets: list[SetToConfirm]) -> list[str]:
+    """One line per lift, such as "bench, 4 sets: 70 kg x 8, 8, 8, 8"."""
+    by_lift = {}
+    for s in sets:
+        by_lift.setdefault(_describe_lift(s), []).append(s)
+    lines = []
+    for lift, same_lift in by_lift.items():
+        parts = []
+        for weight, group in groupby(same_lift, lambda s: s.weight_kg):
+            reps = ", ".join("?" if s.reps is None else str(s.reps) for s in group)
+            parts.append(f"{'?' if weight is None else _number(weight)} kg x {reps}")
+        lines.append(f"{lift}, {_count_sets(len(same_lift))}: {'; '.join(parts)}")
+    return lines
 
 
 def _list_sets(sets: list[SetToConfirm]) -> str:
