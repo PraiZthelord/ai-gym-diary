@@ -9,7 +9,13 @@ from types import SimpleNamespace
 import pytest
 
 from gym_diary import add
-from gym_diary.add import ask_about_sets, confirm_and_save, describe, edit_sets
+from gym_diary.add import (
+    ask_about_set_counts,
+    ask_about_sets,
+    confirm_and_save,
+    describe,
+    edit_sets,
+)
 from gym_diary.db import connect, mark_as_fake
 from gym_diary.diary import SetEntry, add_session, list_sessions
 from gym_diary.entry import ReadSet, prepare_to_confirm, read_form, sets_to_save
@@ -1016,3 +1022,81 @@ def test_waiting_keys_are_only_dropped_in_a_terminal(monkeypatch, in_a_terminal,
     monkeypatch.setattr(sys, "stdin", SimpleNamespace(isatty=lambda: in_a_terminal))
     add._drop_waiting_input()
     assert "".join(waiting) == left
+
+
+def rows(count, *weights, name="incline bench", lift="incline_bench", reps=8, rpe=None):
+    """The same number of sets at each weight, as the model gives them."""
+    return [ReadSet(lift, w, reps, rpe, name) for w in weights for _ in range(count)]
+
+
+def check_counts(sets, typed):
+    """Return the weights that are left and everything that was shown."""
+    note = "incline bench, leg curl, reps 8 10, rpe 7 9, 30 32.5 35 40"
+    left, shown = list(typed), []
+    kept = ask_about_set_counts(
+        prepare_to_confirm(note, sets), lambda prompt: left.pop(0), shown.append
+    )
+    assert left == []
+    return [s.weight_kg for s in kept], shown
+
+
+def test_one_set_at_each_weight_can_be_chosen():
+    weights, shown = check_counts(rows(3, 30, 32.5, 35), ["1"])
+    assert weights == [30, 32.5, 35]
+    [question] = shown
+    assert question == (
+        "\nincline bench, 8 reps at 30, 32.5 and 35 kg. Did you do:\n"
+        "1. 3 sets, one at each weight\n"
+        "2. 3 sets at each weight (9 sets)"
+    )
+
+
+def test_all_sets_at_each_weight_can_be_chosen():
+    assert check_counts(rows(2, 30, 35), ["2"])[0] == [30, 30, 35, 35]
+
+
+def test_the_set_count_question_waits_for_1_or_2():
+    weights, shown = check_counts(rows(2, 30, 35), ["", "yes", " 1 "])
+    assert weights == [30, 35]
+    assert shown[1:] == ["Please type 1 or 2."] * 2
+
+
+def test_only_the_unclear_sets_change():
+    curls = rows(3, 40, name="leg curl", lift="leg_curl")
+    sets = [*curls, *rows(3, 30, 32.5, 35), *curls]
+    assert check_counts(sets, ["1"])[0] == [40] * 3 + [30, 32.5, 35] + [40] * 3
+
+
+def test_the_same_weights_twice_are_two_questions():
+    weights, _ = check_counts(rows(2, 30, 35, 30, 35), ["2", "1"])
+    assert weights == [30, 30, 35, 35, 30, 35]
+
+
+@pytest.mark.parametrize(
+    "sets",
+    [
+        [],
+        rows(1, 30),
+        rows(1, 30, 35),
+        rows(3, 30),
+        rows(3, 30, 35),  # 3 sets but 2 weights
+        rows(2, 30, 32.5, 35),
+        rows(2, 30) + rows(3, 35),
+        rows(2, 30) + rows(2, 35, reps=10),
+        rows(2, 30, rpe=7) + rows(2, 35, rpe=9),
+        rows(2, 30) + rows(2, 35, name="leg curl", lift="leg_curl"),
+        rows(2, 30, None),
+    ],
+)
+def test_other_sets_need_no_set_count_question(sets):
+    assert check_counts(sets, []) == ([s.weight for s in sets], [])
+
+
+def test_the_set_count_question_comes_first_and_the_answer_is_saved(command):
+    row = CLEAR_FORM["sets"][0] | {"reps": 8, "set_count": 3}
+    form = {"sets": [row | {"weight": w} for w in (60, 70, 80)], "other_exercises": []}
+    note = "squat 3x8 60kg 70kg 80kg"
+    shown, _ = command.run([note, "done", "1", "yes"], form)
+    assert command.saved() == [(note, [("squat", w, 8) for w in (60, 70, 80)])]
+    assert shown.index("Did you do:") < shown.index("Your note:")
+    assert command.events.index("drop") < command.events.index("Type 1 or 2: ")

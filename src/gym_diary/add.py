@@ -1,7 +1,7 @@
 """Type a training note, check what was read from it, and save it.
 
-It asks about unclear lifts and missing or impossible numbers, lets the user change or
-remove sets, and saves only after a full "yes".
+It asks about unclear set counts and lifts, and missing or impossible numbers, lets the
+user change or remove sets, and saves only after a full "yes".
 
 Run with: python -m gym_diary.add
           python -m gym_diary.add --diary data/demo/fake_diary.db   (another diary)
@@ -15,6 +15,7 @@ from collections.abc import Callable, Sequence
 from contextlib import closing
 from dataclasses import replace
 from datetime import date
+from itertools import groupby
 from pathlib import Path
 
 from gym_diary.db import DEFAULT_DB_PATH, LIFTS, connect, is_fake
@@ -99,6 +100,54 @@ def _one_line(text: str) -> str:
 
 def _number(value: float) -> str:
     return f"{value:.15g}"  # 100.0 as 100, without rounding what would be saved
+
+
+def ask_about_set_counts(
+    sets: list[SetToConfirm],
+    ask: Callable[[str], str] = input,
+    show: Callable[[str], None] = print,
+) -> list[SetToConfirm]:
+    """Ask what was meant when, for example, 3 sets are repeated at 3 different weights.
+
+    The model reads "3x8 20 25 30" as 9 sets, but it usually means one set at each weight.
+    """
+    kept = []
+    equal_sets = [list(group) for _, group in groupby(sets)]
+    # Neighbours that only differ in weight, with the same number of sets at each.
+    for (count, *_), block in groupby(equal_sets, _all_but_weight):
+        block = list(block)
+        unclear = (
+            count > 1
+            and len(block) % count == 0
+            and all(group[0].weight_kg is not None for group in block)
+        )
+        size = count if unclear else len(block)
+        for first in range(0, len(block), size):
+            groups = block[first : first + size]
+            if unclear and _is_one_set_at_each(groups, ask, show):
+                groups = [group[:1] for group in groups]
+            kept += [s for group in groups for s in group]
+    return kept
+
+
+def _all_but_weight(group: list[SetToConfirm]) -> tuple:
+    s = group[0]
+    return len(group), s.name, s.lift, s.reps, s.rpe
+
+
+def _is_one_set_at_each(groups: list[list[SetToConfirm]], ask, show) -> bool:
+    count, s = len(groups), groups[0][0]
+    weights = [_number(group[0].weight_kg) for group in groups]
+    reps = "" if s.reps is None else f", {s.reps} rep{'' if s.reps == 1 else 's'}"
+    show(
+        f"\n{_describe_lift(s)}{reps} at {', '.join(weights[:-1])} and {weights[-1]} kg."
+        " Did you do:\n"
+        f"1. {count} sets, one at each weight\n"
+        f"2. {count} sets at each weight ({count * count} sets)"
+    )
+    while (answer := ask("Type 1 or 2: ").strip()) not in ("1", "2"):
+        show("Please type 1 or 2.")
+    return answer == "1"
 
 
 def ask_about_sets(
@@ -513,6 +562,7 @@ def _add_note(conn: sqlite3.Connection) -> None:
             '\nType the note again, a bit differently if you can, then "done".'
             " Ctrl+C stops without saving."
         )
+    sets = ask_about_set_counts(sets, input, print)
     sets, other_exercises = ask_about_sets(sets, other_exercises, input, print)
     confirm_and_save(conn, note, sets, other_exercises, input, print, earlier=earlier)
 
