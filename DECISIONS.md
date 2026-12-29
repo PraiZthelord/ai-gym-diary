@@ -1,6 +1,6 @@
-# DECISIONS.md (reviewer)
+# DECISIONS.md
 
-This records why the reviewer works the way it does, and why it rejects the alternatives. It only covers what the reviewer's instructions say.
+The first part records why the reviewer works the way it does, and why it rejects the alternatives. It only covers what the reviewer's instructions say. Decisions about the app are at the end.
 
 ## Checks
 
@@ -60,4 +60,25 @@ This records why the reviewer works the way it does, and why it rejects the alte
 
 ## Limits
 - The reviewer cannot check anything it cannot run or read, such as external services or data it has no access to. It lists those items in its report instead of guessing.
-- This file describes the review approach. It is not a record of any specific review.
+- This part describes the review approach. It is not a record of any specific review.
+
+# Decisions about the app
+
+## 2026-12-29: keep prompt v3 for reading notes
+- **Tried:** v4, which is v3 plus two short examples: one weight per set, and sets written out one by one.
+- **Rule, set before scoring:** keep v4 only if fewer held-back notes have silent mistakes (ones the app doesn't ask about) and the 30 practice notes don't get worse.
+- **Notes:** the 94 scored notes made up by AI, split at random into a tuning half and a held-back half (seed 2026). Each prompt was scored once, with qwen3-vl:8b.
+
+| | v3 | v4 |
+|---|---|---|
+| Tuning half: sets right | 38/47 | 40/47 |
+| Tuning half: notes with silent mistakes | 7 | 5 |
+| Held-back half: sets right | 32/47 | 35/47 |
+| Held-back half: notes with silent mistakes | 7 | 5 |
+| Practice notes: fully right | 24/30 | 23/30 |
+| Practice notes: unusable answers | 1 | 3 |
+
+- **Decision:** keep v3. v4 had fewer silent mistakes, but the practice notes got worse. In two more of them, a tracked lift was listed as another exercise, so the app refuses the answer.
+- **What this doesn't show:** that v4 is worse in general. The differences are small, and each prompt was scored only once.
+- **The held-back half has now been seen.** All 100 notes and their earlier mistakes had been read before the split was made, and both prompts have now been scored on it. It can't count as unseen again: the next prompt change needs new notes.
+- **Where:** the results are in `evals/results/`, dated 2026-12-29, and the v4 made-up result holds its full text. `python -m gym_diary.made_up` scores the current prompt again.

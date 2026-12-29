@@ -1,0 +1,2764 @@
+{
+  "model": "qwen3-vl:8b",
+  "prompt_version": "v4-16740a0e",
+  "date": "2026-12-29T14:54:07",
+  "instructions": "Fill in the form from a strength training note.\nCopy only what the note says. Use null for anything it doesn't say.\n\nTracked lifts: bench, incline_bench, chest_fly, deadlift, barbell_row, lat_pulldown, overhead_press, lateral_raise, rear_delt_fly, barbell_curl, hammer_curl, preacher_curl, close_grip_bench, triceps_pushdown, skull_crusher, squat, leg_press, leg_extension, romanian_deadlift, leg_curl, good_morning, hip_thrust, bulgarian_split_squat, cable_kickback\n\nsets: one row for each group of equal sets, in the order they were done.\n- name: the name of the lift, exactly as the note writes it\n- lift: the tracked lift this is, or null if it's unclear\n- weight: the number in the note\n- reps: how many reps in each set\n- set_count: how many equal sets, or 1 if the note gives no number of sets\n  \"4x6 at 90\" is one row: 4 sets of 6 reps.\n  \"90x5, 95x3\" is two rows with set_count 1: 90 for 5 reps, then 95 for 3 reps.\n  \"90 for 5 and 3\" is also two rows with set_count 1.\n  \"4x9 at 31, 36, 36 and 41\" is 4 sets in total, one at each weight: four rows with\n  set_count 1, two of them with weight 36.\n  \"52kg 11, 9, 6\" is three sets written out one by one: three rows with set_count 1 and\n  weight 52, for 11, 9 and 6 reps.\n- rpe: only if the note gives an RPE\n\nother_exercises: the names of exercises that are not one of the tracked lifts, exactly as\nthe note writes them. They get no row in sets.\n",
+  "tuning": {
+    "total": 47,
+    "sets_right": 40,
+    "notes_with_silent_mistakes": 5,
+    "unusable": 0,
+    "notes": [
+      {
+        "id": "h001",
+        "text": "squat 3x5 80kg 85kg 90kg",
+        "answer": {
+          "sets": [
+            {
+              "name": "squat",
+              "lift": "squat",
+              "weight": 80,
+              "reps": 5,
+              "set_count": 1,
+              "rpe": null
+            },
+            {
+              "name": "squat",
+              "lift": "squat",
+              "weight": 85,
+              "reps": 5,
+              "set_count": 1,
+              "rpe": null
+            },
+            {
+              "name": "squat",
+              "lift": "squat",
+              "weight": 90,
+              "reps": 5,
+              "set_count": 1,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h003",
+        "text": "did rdl today 4x8, 70kg 75kg 80kg 85kg. hamstrings dead",
+        "answer": {
+          "sets": [
+            {
+              "name": "rdl",
+              "lift": "romanian_deadlift",
+              "weight": 70,
+              "reps": 8,
+              "set_count": 1,
+              "rpe": null
+            },
+            {
+              "name": "rdl",
+              "lift": "romanian_deadlift",
+              "weight": 75,
+              "reps": 8,
+              "set_count": 1,
+              "rpe": null
+            },
+            {
+              "name": "rdl",
+              "lift": "romanian_deadlift",
+              "weight": 80,
+              "reps": 8,
+              "set_count": 1,
+              "rpe": null
+            },
+            {
+              "name": "rdl",
+              "lift": "romanian_deadlift",
+              "weight": 85,
+              "reps": 8,
+              "set_count": 1,
+              "rpe": null
+            }
+          ],
+          "other_exercises": [
+            "hamstrings dead"
+          ]
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h004",
+        "text": "lat pulldown 3 sets of 12 40/45/50 kg",
+        "answer": {
+          "sets": [
+            {
+              "name": "lat pulldown",
+              "lift": "lat_pulldown",
+              "weight": 40,
+              "reps": 12,
+              "set_count": 3,
+              "rpe": null
+            },
+            {
+              "name": "lat pulldown",
+              "lift": "lat_pulldown",
+              "weight": 45,
+              "reps": 12,
+              "set_count": 3,
+              "rpe": null
+            },
+            {
+              "name": "lat pulldown",
+              "lift": "lat_pulldown",
+              "weight": 50,
+              "reps": 12,
+              "set_count": 3,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h008",
+        "text": "deads 3x3 130kg 140kg 150kg",
+        "answer": {
+          "sets": [
+            {
+              "name": "deads",
+              "lift": "deadlift",
+              "weight": 130,
+              "reps": 3,
+              "set_count": 1,
+              "rpe": null
+            },
+            {
+              "name": "deads",
+              "lift": "deadlift",
+              "weight": 140,
+              "reps": 3,
+              "set_count": 1,
+              "rpe": null
+            },
+            {
+              "name": "deads",
+              "lift": "deadlift",
+              "weight": 150,
+              "reps": 3,
+              "set_count": 1,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h010",
+        "text": "barbell row 3x8 going up each set: 50, 55, 60kg",
+        "answer": {
+          "sets": [
+            {
+              "name": "barbell row",
+              "lift": "barbell_row",
+              "weight": 50,
+              "reps": 8,
+              "set_count": 1,
+              "rpe": null
+            },
+            {
+              "name": "barbell row",
+              "lift": "barbell_row",
+              "weight": 55,
+              "reps": 8,
+              "set_count": 1,
+              "rpe": null
+            },
+            {
+              "name": "barbell row",
+              "lift": "barbell_row",
+              "weight": 60,
+              "reps": 8,
+              "set_count": 1,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h011",
+        "text": "leg extension 3x15 35 40 45\nleg curl 3x12 30 35 35",
+        "answer": {
+          "sets": [
+            {
+              "name": "leg extension",
+              "lift": "leg_extension",
+              "weight": 35,
+              "reps": 15,
+              "set_count": 3,
+              "rpe": null
+            },
+            {
+              "name": "leg extension",
+              "lift": "leg_extension",
+              "weight": 40,
+              "reps": 15,
+              "set_count": 3,
+              "rpe": null
+            },
+            {
+              "name": "leg extension",
+              "lift": "leg_extension",
+              "weight": 45,
+              "reps": 15,
+              "set_count": 3,
+              "rpe": null
+            },
+            {
+              "name": "leg curl",
+              "lift": "leg_curl",
+              "weight": 30,
+              "reps": 12,
+              "set_count": 3,
+              "rpe": null
+            },
+            {
+              "name": "leg curl",
+              "lift": "leg_curl",
+              "weight": 35,
+              "reps": 12,
+              "set_count": 3,
+              "rpe": null
+            },
+            {
+              "name": "leg curl",
+              "lift": "leg_curl",
+              "weight": 35,
+              "reps": 12,
+              "set_count": 3,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": false,
+        "silent": [
+          "extra set",
+          "extra set",
+          "extra set",
+          "extra set",
+          "extra set",
+          "extra set"
+        ]
+      },
+      {
+        "id": "h012",
+        "text": "cgbp 3x8 - 45kg then 50kg then 50kg",
+        "answer": {
+          "sets": [
+            {
+              "name": "cgbp",
+              "lift": "close_grip_bench",
+              "weight": 45,
+              "reps": 8,
+              "set_count": 1,
+              "rpe": null
+            },
+            {
+              "name": "cgbp",
+              "lift": "close_grip_bench",
+              "weight": 50,
+              "reps": 8,
+              "set_count": 1,
+              "rpe": null
+            },
+            {
+              "name": "cgbp",
+              "lift": "close_grip_bench",
+              "weight": 50,
+              "reps": 8,
+              "set_count": 1,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h015",
+        "text": "evening gym, lat raises 3x15 6kg 7kg 8kg then home",
+        "answer": {
+          "sets": [
+            {
+              "name": "lat raises",
+              "lift": "lateral_raise",
+              "weight": 6,
+              "reps": 15,
+              "set_count": 1,
+              "rpe": null
+            },
+            {
+              "name": "lat raises",
+              "lift": "lateral_raise",
+              "weight": 7,
+              "reps": 15,
+              "set_count": 1,
+              "rpe": null
+            },
+            {
+              "name": "lat raises",
+              "lift": "lateral_raise",
+              "weight": 8,
+              "reps": 15,
+              "set_count": 1,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h016",
+        "text": "squat 2x5 at 100kg and then another 2x5 at 110kg",
+        "answer": {
+          "sets": [
+            {
+              "name": "squat",
+              "lift": "squat",
+              "weight": 100,
+              "reps": 5,
+              "set_count": 2,
+              "rpe": null
+            },
+            {
+              "name": "squat",
+              "lift": "squat",
+              "weight": 110,
+              "reps": 5,
+              "set_count": 2,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h020",
+        "text": "hip thrusts\n2x10 70kg\n2x10 90kg",
+        "answer": {
+          "sets": [
+            {
+              "name": "hip thrusts",
+              "lift": "hip_thrust",
+              "weight": 70,
+              "reps": 10,
+              "set_count": 2,
+              "rpe": null
+            },
+            {
+              "name": "hip thrusts",
+              "lift": "hip_thrust",
+              "weight": 90,
+              "reps": 10,
+              "set_count": 2,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h023",
+        "text": "deadlift 160kg x3",
+        "answer": {
+          "sets": [
+            {
+              "name": "deadlift",
+              "lift": "deadlift",
+              "weight": 160,
+              "reps": 3,
+              "set_count": 1,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h024",
+        "text": "Leg press 180 kg 4x10",
+        "answer": {
+          "sets": [
+            {
+              "name": "Leg press",
+              "lift": "leg_press",
+              "weight": 180,
+              "reps": 10,
+              "set_count": 4,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h026",
+        "text": "good mornings 40kg 3x10",
+        "answer": {
+          "sets": [
+            {
+              "name": "good mornings",
+              "lift": "good_morning",
+              "weight": 40,
+              "reps": 10,
+              "set_count": 3,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h027",
+        "text": "preacher curl 25kg for 10 reps, 3 sets",
+        "answer": {
+          "sets": [
+            {
+              "name": "preacher curl",
+              "lift": "preacher_curl",
+              "weight": 25,
+              "reps": 10,
+              "set_count": 3,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h028",
+        "text": "Lat pulldown - 55kg - 3 x 10",
+        "answer": {
+          "sets": [
+            {
+              "name": "Lat pulldown",
+              "lift": "lat_pulldown",
+              "weight": 55,
+              "reps": 10,
+              "set_count": 3,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h032",
+        "text": "legs!!\nsquat 5x5 95kg\nleg curls 3x12 40kg\nleg extensions 3x15 50kg",
+        "answer": {
+          "sets": [
+            {
+              "name": "squat",
+              "lift": "squat",
+              "weight": 95,
+              "reps": 5,
+              "set_count": 5,
+              "rpe": null
+            },
+            {
+              "name": "leg curls",
+              "lift": "leg_curl",
+              "weight": 40,
+              "reps": 12,
+              "set_count": 3,
+              "rpe": null
+            },
+            {
+              "name": "leg extensions",
+              "lift": "leg_extension",
+              "weight": 50,
+              "reps": 15,
+              "set_count": 3,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h033",
+        "text": "deadlift 140kg 3x5, barbell row 65kg 3x10, lat pulldown 50kg 3x12, barbell curl 30kg 3x10",
+        "answer": {
+          "sets": [
+            {
+              "name": "deadlift",
+              "lift": "deadlift",
+              "weight": 140,
+              "reps": 5,
+              "set_count": 3,
+              "rpe": null
+            },
+            {
+              "name": "barbell row",
+              "lift": "barbell_row",
+              "weight": 65,
+              "reps": 10,
+              "set_count": 3,
+              "rpe": null
+            },
+            {
+              "name": "lat pulldown",
+              "lift": "lat_pulldown",
+              "weight": 50,
+              "reps": 12,
+              "set_count": 3,
+              "rpe": null
+            },
+            {
+              "name": "barbell curl",
+              "lift": "barbell_curl",
+              "weight": 30,
+              "reps": 10,
+              "set_count": 3,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h035",
+        "text": "back squat 90kg 3x6 + rdl 80kg 3x8 + hip thrust 100kg 2x12",
+        "answer": {
+          "sets": [
+            {
+              "name": "back squat",
+              "lift": "squat",
+              "weight": 90,
+              "reps": 6,
+              "set_count": 3,
+              "rpe": null
+            },
+            {
+              "name": "rdl",
+              "lift": "deadlift",
+              "weight": 80,
+              "reps": 8,
+              "set_count": 3,
+              "rpe": null
+            },
+            {
+              "name": "hip thrust",
+              "lift": "hip_thrust",
+              "weight": 100,
+              "reps": 12,
+              "set_count": 2,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h039",
+        "text": "squat 3x5 105\nbench 3x5 72.5\nrow later maybe",
+        "answer": {
+          "sets": [
+            {
+              "name": "squat",
+              "lift": "squat",
+              "weight": 105,
+              "reps": 5,
+              "set_count": 3,
+              "rpe": null
+            },
+            {
+              "name": "bench",
+              "lift": "bench",
+              "weight": 72.5,
+              "reps": 5,
+              "set_count": 3,
+              "rpe": null
+            }
+          ],
+          "other_exercises": [
+            "row later maybe"
+          ]
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h040",
+        "text": "pull session: lat pulldown 4x10 60kg, bent over row 3x8 70kg, rear delt raise 3x15 7kg, bb curl 3x12 25kg",
+        "answer": {
+          "sets": [
+            {
+              "name": "lat pulldown",
+              "lift": "lat_pulldown",
+              "weight": 60,
+              "reps": 10,
+              "set_count": 4,
+              "rpe": null
+            },
+            {
+              "name": "bent over row",
+              "lift": "barbell_row",
+              "weight": 70,
+              "reps": 8,
+              "set_count": 3,
+              "rpe": null
+            },
+            {
+              "name": "rear delt raise",
+              "lift": "rear_delt_fly",
+              "weight": 7,
+              "reps": 15,
+              "set_count": 3,
+              "rpe": null
+            },
+            {
+              "name": "bb curl",
+              "lift": "barbell_curl",
+              "weight": 25,
+              "reps": 12,
+              "set_count": 3,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h041",
+        "text": "sq 5x5 @ 100",
+        "answer": {
+          "sets": [
+            {
+              "name": "sq",
+              "lift": "squat",
+              "weight": 100,
+              "reps": 5,
+              "set_count": 5,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h042",
+        "text": "dl 150x5",
+        "answer": {
+          "sets": [
+            {
+              "name": "dl",
+              "lift": "deadlift",
+              "weight": 150,
+              "reps": 5,
+              "set_count": 1,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h046",
+        "text": "sq 110x3x1, 100x5 after",
+        "answer": {
+          "sets": [
+            {
+              "name": "sq",
+              "lift": "squat",
+              "weight": 110,
+              "reps": 3,
+              "set_count": 1,
+              "rpe": null
+            },
+            {
+              "name": "sq",
+              "lift": "squat",
+              "weight": 100,
+              "reps": 5,
+              "set_count": 1,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h047",
+        "text": "inc bench 60 x 8 x 3 sets",
+        "answer": {
+          "sets": [
+            {
+              "name": "inc bench",
+              "lift": "incline_bench",
+              "weight": 60,
+              "reps": 8,
+              "set_count": 3,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h051",
+        "text": "dedlift 145kg 2x4 grip gave out",
+        "answer": {
+          "sets": [
+            {
+              "name": "dedlift",
+              "lift": "deadlift",
+              "weight": 145,
+              "reps": 4,
+              "set_count": 2,
+              "rpe": null
+            }
+          ],
+          "other_exercises": [
+            "grip gave out"
+          ]
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h053",
+        "text": "hamer curls 12kg 3x12, tricep pushdwn 22.5kg 3x12",
+        "answer": {
+          "sets": [
+            {
+              "name": "hamer curls",
+              "lift": "hammer_curl",
+              "weight": 12,
+              "reps": 12,
+              "set_count": 3,
+              "rpe": null
+            },
+            {
+              "name": "tricep pushdwn",
+              "lift": "triceps_pushdown",
+              "weight": 22.5,
+              "reps": 12,
+              "set_count": 3,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h054",
+        "text": "romainian deadlifts 75 kg 3x10",
+        "answer": {
+          "sets": [
+            {
+              "name": "romainian deadlifts",
+              "lift": "romanian_deadlift",
+              "weight": 75,
+              "reps": 10,
+              "set_count": 3,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h055",
+        "text": "leg exstension 40kg x 15 x3",
+        "answer": {
+          "sets": [
+            {
+              "name": "leg exstension",
+              "lift": "leg_extension",
+              "weight": 40,
+              "reps": 15,
+              "set_count": 3,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h058",
+        "text": "gym at 7am, super empty. deadlift 3x5 with 130kg, back a bit tight afterwards",
+        "answer": {
+          "sets": [
+            {
+              "name": "deadlift",
+              "lift": "deadlift",
+              "weight": 130,
+              "reps": 5,
+              "set_count": 3,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h059",
+        "text": "Ate too much before lol. leg press 4x12 150kg nearly threw up, leg curl 3x10 45kg was fine",
+        "answer": {
+          "sets": [
+            {
+              "name": "leg press",
+              "lift": "leg_press",
+              "weight": 150,
+              "reps": 12,
+              "set_count": 4,
+              "rpe": null
+            },
+            {
+              "name": "leg curl",
+              "lift": "leg_curl",
+              "weight": 45,
+              "reps": 10,
+              "set_count": 3,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h061",
+        "text": "Mia came with me today :) we did hip thrusts, I got 90kg for 12, 10 and 9",
+        "answer": {
+          "sets": [
+            {
+              "name": "hip thrusts",
+              "lift": "hip_thrust",
+              "weight": 90,
+              "reps": 12,
+              "set_count": 1,
+              "rpe": null
+            },
+            {
+              "name": "hip thrusts",
+              "lift": "hip_thrust",
+              "weight": 90,
+              "reps": 10,
+              "set_count": 1,
+              "rpe": null
+            },
+            {
+              "name": "hip thrusts",
+              "lift": "hip_thrust",
+              "weight": 90,
+              "reps": 9,
+              "set_count": 1,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h062",
+        "text": "bench 77.5kg 3x5. last week I only got 75 so progress. want 80 next week",
+        "answer": {
+          "sets": [
+            {
+              "name": "bench",
+              "lift": "bench",
+              "weight": 77.5,
+              "reps": 5,
+              "set_count": 3,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h064",
+        "text": "squat 60x10, 80x8, 100x5",
+        "answer": {
+          "sets": [
+            {
+              "name": "squat",
+              "lift": "squat",
+              "weight": 60,
+              "reps": 10,
+              "set_count": 1,
+              "rpe": null
+            },
+            {
+              "name": "squat",
+              "lift": "squat",
+              "weight": 80,
+              "reps": 8,
+              "set_count": 1,
+              "rpe": null
+            },
+            {
+              "name": "squat",
+              "lift": "squat",
+              "weight": 100,
+              "reps": 5,
+              "set_count": 1,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h065",
+        "text": "bench 70kg 8, 8, 7, 6",
+        "answer": {
+          "sets": [
+            {
+              "name": "bench",
+              "lift": "bench",
+              "weight": 70,
+              "reps": 8,
+              "set_count": 4,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": false,
+        "silent": [
+          "wrong reps",
+          "wrong reps"
+        ]
+      },
+      {
+        "id": "h067",
+        "text": "row bb 60kg x10 x10 x8",
+        "answer": {
+          "sets": [
+            {
+              "name": "row bb",
+              "lift": "barbell_row",
+              "weight": 60,
+              "reps": 10,
+              "set_count": 1,
+              "rpe": null
+            },
+            {
+              "name": "row bb",
+              "lift": "barbell_row",
+              "weight": 60,
+              "reps": 10,
+              "set_count": 1,
+              "rpe": null
+            },
+            {
+              "name": "row bb",
+              "lift": "barbell_row",
+              "weight": 60,
+              "reps": 8,
+              "set_count": 1,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h073",
+        "text": "pushdowns 30kg x10 drop 20kg x12 drop 15kg x15",
+        "answer": {
+          "sets": [
+            {
+              "name": "pushdowns",
+              "lift": "triceps_pushdown",
+              "weight": 30,
+              "reps": 10,
+              "set_count": 1,
+              "rpe": null
+            },
+            {
+              "name": "pushdowns",
+              "lift": "triceps_pushdown",
+              "weight": 20,
+              "reps": 12,
+              "set_count": 1,
+              "rpe": null
+            },
+            {
+              "name": "pushdowns",
+              "lift": "triceps_pushdown",
+              "weight": 15,
+              "reps": 15,
+              "set_count": 1,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h075",
+        "text": "bench 3x5 80kg @7",
+        "answer": {
+          "sets": [
+            {
+              "name": "bench",
+              "lift": "bench",
+              "weight": 80,
+              "reps": 5,
+              "set_count": 3,
+              "rpe": 7
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h077",
+        "text": "ohp 50kg x5 rpe8, 50kg x5 rpe 9",
+        "answer": {
+          "sets": [
+            {
+              "name": "ohp",
+              "lift": "overhead_press",
+              "weight": 50,
+              "reps": 5,
+              "set_count": 1,
+              "rpe": 8
+            },
+            {
+              "name": "ohp",
+              "lift": "overhead_press",
+              "weight": 50,
+              "reps": 5,
+              "set_count": 1,
+              "rpe": 9
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h078",
+        "text": "rdl 3x8 85kg, first two rpe 7 last one rpe 8",
+        "answer": {
+          "sets": [
+            {
+              "name": "rdl",
+              "lift": "romanian_deadlift",
+              "weight": 85,
+              "reps": 8,
+              "set_count": 3,
+              "rpe": 7
+            },
+            {
+              "name": "rdl",
+              "lift": "romanian_deadlift",
+              "weight": 85,
+              "reps": 8,
+              "set_count": 3,
+              "rpe": 7
+            },
+            {
+              "name": "rdl",
+              "lift": "romanian_deadlift",
+              "weight": 85,
+              "reps": 8,
+              "set_count": 3,
+              "rpe": 8
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": false,
+        "silent": [
+          "extra set",
+          "extra set",
+          "extra set",
+          "extra set",
+          "extra set",
+          "extra set"
+        ]
+      },
+      {
+        "id": "h080",
+        "text": "barbell curl 27,5 3x10, hammer curl 12,5 3x12",
+        "answer": {
+          "sets": [
+            {
+              "name": "barbell curl",
+              "lift": "barbell_curl",
+              "weight": 27.5,
+              "reps": 10,
+              "set_count": 3,
+              "rpe": null
+            },
+            {
+              "name": "hammer curl",
+              "lift": "hammer_curl",
+              "weight": 12.5,
+              "reps": 12,
+              "set_count": 3,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h081",
+        "text": "squat 102,5kg x5,5,4",
+        "answer": {
+          "sets": [
+            {
+              "name": "squat",
+              "lift": "squat",
+              "weight": 102,
+              "reps": 5,
+              "set_count": 1,
+              "rpe": null
+            },
+            {
+              "name": "squat",
+              "lift": "squat",
+              "weight": 5,
+              "reps": 5,
+              "set_count": 1,
+              "rpe": null
+            },
+            {
+              "name": "squat",
+              "lift": "squat",
+              "weight": 4,
+              "reps": 4,
+              "set_count": 1,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": false,
+        "silent": [
+          "wrong weight",
+          "wrong weight"
+        ]
+      },
+      {
+        "id": "h082",
+        "text": "bench 65kg 3x10, dips 3x12, push ups till failure",
+        "answer": {
+          "sets": [
+            {
+              "name": "bench",
+              "lift": "bench",
+              "weight": 65,
+              "reps": 10,
+              "set_count": 3,
+              "rpe": null
+            },
+            {
+              "name": "dips",
+              "lift": null,
+              "weight": null,
+              "reps": 12,
+              "set_count": 3,
+              "rpe": null
+            },
+            {
+              "name": "push ups",
+              "lift": null,
+              "weight": null,
+              "reps": null,
+              "set_count": 1,
+              "rpe": null
+            }
+          ],
+          "other_exercises": [
+            "dips",
+            "push ups till failure"
+          ]
+        },
+        "problem": null,
+        "sets_right": false,
+        "silent": []
+      },
+      {
+        "id": "h083",
+        "text": "pull ups 4x8 and planks 3x1min",
+        "answer": {
+          "sets": [
+            {
+              "name": "pull ups",
+              "lift": "lat_pulldown",
+              "weight": null,
+              "reps": 8,
+              "set_count": 4,
+              "rpe": null
+            },
+            {
+              "name": "planks",
+              "lift": null,
+              "weight": null,
+              "reps": 1,
+              "set_count": 3,
+              "rpe": null
+            }
+          ],
+          "other_exercises": [
+            "planks"
+          ]
+        },
+        "problem": null,
+        "sets_right": false,
+        "silent": []
+      },
+      {
+        "id": "h087",
+        "text": "rest day, legs still sore from sunday",
+        "answer": {
+          "sets": [],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h089",
+        "text": "didn't go, had a cold. hopefully squats on friday",
+        "answer": {
+          "sets": [],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h092",
+        "text": "bench 75kg 3 sets",
+        "answer": {
+          "sets": [
+            {
+              "name": "bench",
+              "lift": "bench",
+              "weight": 75,
+              "reps": 3,
+              "set_count": 3,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": false,
+        "silent": [
+          "wrong reps",
+          "wrong reps",
+          "wrong reps"
+        ]
+      },
+      {
+        "id": "h094",
+        "text": "deadlift 140kg today",
+        "answer": {
+          "sets": [
+            {
+              "name": "deadlift",
+              "lift": "deadlift",
+              "weight": 140,
+              "reps": null,
+              "set_count": 1,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      }
+    ]
+  },
+  "held_back": {
+    "total": 47,
+    "sets_right": 35,
+    "notes_with_silent_mistakes": 5,
+    "unusable": 2,
+    "notes": [
+      {
+        "id": "h002",
+        "text": "bench 3x10 50 55 60",
+        "answer": {
+          "sets": [
+            {
+              "name": "bench",
+              "lift": "bench",
+              "weight": 50,
+              "reps": 10,
+              "set_count": 3,
+              "rpe": null
+            },
+            {
+              "name": "bench",
+              "lift": "bench",
+              "weight": 55,
+              "reps": 10,
+              "set_count": 3,
+              "rpe": null
+            },
+            {
+              "name": "bench",
+              "lift": "bench",
+              "weight": 60,
+              "reps": 10,
+              "set_count": 3,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h005",
+        "text": "leg press 3x10 120kg 120kg 140kg",
+        "answer": {
+          "sets": [
+            {
+              "name": "leg press",
+              "lift": "leg_press",
+              "weight": 120,
+              "reps": 10,
+              "set_count": 3,
+              "rpe": null
+            },
+            {
+              "name": "leg press",
+              "lift": "leg_press",
+              "weight": 120,
+              "reps": 10,
+              "set_count": 3,
+              "rpe": null
+            },
+            {
+              "name": "leg press",
+              "lift": "leg_press",
+              "weight": 140,
+              "reps": 10,
+              "set_count": 3,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": false,
+        "silent": [
+          "extra set",
+          "extra set",
+          "extra set",
+          "extra set",
+          "extra set",
+          "extra set"
+        ]
+      },
+      {
+        "id": "h006",
+        "text": "ohp 3x6 40 42,5 42,5",
+        "answer": {
+          "sets": [
+            {
+              "name": "ohp",
+              "lift": "overhead_press",
+              "weight": 40,
+              "reps": 6,
+              "set_count": 3,
+              "rpe": null
+            },
+            {
+              "name": "ohp",
+              "lift": "overhead_press",
+              "weight": 42,
+              "reps": 5,
+              "set_count": 1,
+              "rpe": null
+            },
+            {
+              "name": "ohp",
+              "lift": "overhead_press",
+              "weight": 42,
+              "reps": 5,
+              "set_count": 1,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": false,
+        "silent": [
+          "wrong weight",
+          "wrong weight"
+        ]
+      },
+      {
+        "id": "h007",
+        "text": "hip thrust 4x10 with 80kg, 90kg, 100kg, 100kg felt good",
+        "answer": {
+          "sets": [
+            {
+              "name": "hip thrust",
+              "lift": "hip_thrust",
+              "weight": 80,
+              "reps": 10,
+              "set_count": 1,
+              "rpe": null
+            },
+            {
+              "name": "hip thrust",
+              "lift": "hip_thrust",
+              "weight": 90,
+              "reps": 10,
+              "set_count": 1,
+              "rpe": null
+            },
+            {
+              "name": "hip thrust",
+              "lift": "hip_thrust",
+              "weight": 100,
+              "reps": 10,
+              "set_count": 1,
+              "rpe": null
+            },
+            {
+              "name": "hip thrust",
+              "lift": "hip_thrust",
+              "weight": 100,
+              "reps": 10,
+              "set_count": 1,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h009",
+        "text": "hammer curls 2x12 10kg and 12kg",
+        "answer": {
+          "sets": [
+            {
+              "name": "hammer curls",
+              "lift": "hammer_curl",
+              "weight": 10,
+              "reps": 12,
+              "set_count": 1,
+              "rpe": null
+            },
+            {
+              "name": "hammer curls",
+              "lift": "hammer_curl",
+              "weight": 12,
+              "reps": 12,
+              "set_count": 1,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h013",
+        "text": "tricep pushdowns 4x12 20kg 22.5kg 25kg 27.5kg",
+        "answer": {
+          "sets": [
+            {
+              "name": "tricep pushdowns",
+              "lift": "triceps_pushdown",
+              "weight": 20,
+              "reps": 12,
+              "set_count": 1,
+              "rpe": null
+            },
+            {
+              "name": "tricep pushdowns",
+              "lift": "triceps_pushdown",
+              "weight": 22.5,
+              "reps": 12,
+              "set_count": 1,
+              "rpe": null
+            },
+            {
+              "name": "tricep pushdowns",
+              "lift": "triceps_pushdown",
+              "weight": 25,
+              "reps": 12,
+              "set_count": 1,
+              "rpe": null
+            },
+            {
+              "name": "tricep pushdowns",
+              "lift": "triceps_pushdown",
+              "weight": 27.5,
+              "reps": 12,
+              "set_count": 1,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h014",
+        "text": "skull crushers 3 sets 10 reps 20kg 25kg 25kg",
+        "answer": {
+          "sets": [
+            {
+              "name": "skull crushers",
+              "lift": "skull_crusher",
+              "weight": 20,
+              "reps": 10,
+              "set_count": 3,
+              "rpe": null
+            },
+            {
+              "name": "skull crushers",
+              "lift": "skull_crusher",
+              "weight": 25,
+              "reps": 10,
+              "set_count": 3,
+              "rpe": null
+            },
+            {
+              "name": "skull crushers",
+              "lift": "skull_crusher",
+              "weight": 25,
+              "reps": 10,
+              "set_count": 3,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": false,
+        "silent": [
+          "extra set",
+          "extra set",
+          "extra set",
+          "extra set",
+          "extra set",
+          "extra set"
+        ]
+      },
+      {
+        "id": "h017",
+        "text": "bench 3x8 60kg, 3x8 65kg, 3x8 70kg. long session",
+        "answer": {
+          "sets": [
+            {
+              "name": "bench",
+              "lift": "bench",
+              "weight": 60,
+              "reps": 8,
+              "set_count": 3,
+              "rpe": null
+            },
+            {
+              "name": "bench",
+              "lift": "bench",
+              "weight": 65,
+              "reps": 8,
+              "set_count": 3,
+              "rpe": null
+            },
+            {
+              "name": "bench",
+              "lift": "bench",
+              "weight": 70,
+              "reps": 8,
+              "set_count": 3,
+              "rpe": null
+            }
+          ],
+          "other_exercises": [
+            "long session"
+          ]
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h018",
+        "text": "leg press 3x12 at each of 100kg, 120kg and 140kg so 9 sets in total",
+        "answer": {
+          "sets": [
+            {
+              "name": "leg press",
+              "lift": "leg_press",
+              "weight": 100,
+              "reps": 12,
+              "set_count": 1,
+              "rpe": null
+            },
+            {
+              "name": "leg press",
+              "lift": "leg_press",
+              "weight": 120,
+              "reps": 12,
+              "set_count": 1,
+              "rpe": null
+            },
+            {
+              "name": "leg press",
+              "lift": "leg_press",
+              "weight": 140,
+              "reps": 12,
+              "set_count": 1,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": false,
+        "silent": [
+          "missing set",
+          "missing set",
+          "missing set",
+          "missing set",
+          "missing set",
+          "missing set"
+        ]
+      },
+      {
+        "id": "h019",
+        "text": "deadlift 2 sets of 4 with 120, 2 sets of 4 with 130",
+        "answer": {
+          "sets": [
+            {
+              "name": "deadlift",
+              "lift": "deadlift",
+              "weight": 120,
+              "reps": 4,
+              "set_count": 2,
+              "rpe": null
+            },
+            {
+              "name": "deadlift",
+              "lift": "deadlift",
+              "weight": 130,
+              "reps": 4,
+              "set_count": 2,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h021",
+        "text": "squat 100kg 5x5",
+        "answer": {
+          "sets": [
+            {
+              "name": "squat",
+              "lift": "squat",
+              "weight": 100,
+              "reps": 5,
+              "set_count": 5,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h022",
+        "text": "bench press 3 sets of 8 at 70kg",
+        "answer": {
+          "sets": [
+            {
+              "name": "bench press",
+              "lift": "bench",
+              "weight": 70,
+              "reps": 8,
+              "set_count": 3,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h025",
+        "text": "3x12 lateral raises 9kg",
+        "answer": {
+          "sets": [
+            {
+              "name": "lateral raises",
+              "lift": "lateral_raise",
+              "weight": 9,
+              "reps": 12,
+              "set_count": 3,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h029",
+        "text": "ohp 45kg 4 sets 6 reps",
+        "answer": {
+          "sets": [
+            {
+              "name": "ohp",
+              "lift": "overhead_press",
+              "weight": 45,
+              "reps": 6,
+              "set_count": 4,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h030",
+        "text": "hip thrusts 110kg 8 reps",
+        "answer": {
+          "sets": [
+            {
+              "name": "hip thrusts",
+              "lift": "hip_thrust",
+              "weight": 110,
+              "reps": 8,
+              "set_count": 1,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h031",
+        "text": "Push day\nbench 75kg 4x6\nohp 42.5kg 3x8\nrope pushdown 25kg 3x12",
+        "answer": {
+          "sets": [
+            {
+              "name": "bench",
+              "lift": "bench",
+              "weight": 75,
+              "reps": 6,
+              "set_count": 4,
+              "rpe": null
+            },
+            {
+              "name": "ohp",
+              "lift": "overhead_press",
+              "weight": 42.5,
+              "reps": 8,
+              "set_count": 3,
+              "rpe": null
+            },
+            {
+              "name": "rope pushdown",
+              "lift": "triceps_pushdown",
+              "weight": 25,
+              "reps": 12,
+              "set_count": 3,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h034",
+        "text": "Tuesday\n- incline bench 55kg 3x8\n- pec deck 45kg 3x12\n- skull crushers 27.5kg 3x10",
+        "answer": {
+          "sets": [
+            {
+              "name": "incline bench",
+              "lift": "incline_bench",
+              "weight": 55,
+              "reps": 8,
+              "set_count": 3,
+              "rpe": null
+            },
+            {
+              "name": "pec deck",
+              "lift": null,
+              "weight": 45,
+              "reps": 12,
+              "set_count": 3,
+              "rpe": null
+            },
+            {
+              "name": "skull crushers",
+              "lift": "skull_crusher",
+              "weight": 27.5,
+              "reps": 10,
+              "set_count": 3,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h036",
+        "text": "Arms: hammer curl 14kg 3x10, preacher curl 22.5kg 3x8, cgbp 55kg 3x8",
+        "answer": {
+          "sets": [
+            {
+              "name": "hammer curl",
+              "lift": "hammer_curl",
+              "weight": 14,
+              "reps": 10,
+              "set_count": 3,
+              "rpe": null
+            },
+            {
+              "name": "preacher curl",
+              "lift": "preacher_curl",
+              "weight": 22.5,
+              "reps": 8,
+              "set_count": 3,
+              "rpe": null
+            },
+            {
+              "name": "cgbp",
+              "lift": "close_grip_bench",
+              "weight": 55,
+              "reps": 8,
+              "set_count": 3,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h037",
+        "text": "glutes today. hip thrust 4x8 120kg, bulgarian split squats 3x10 16kg, cable kickbacks 3x15 10kg",
+        "answer": {
+          "sets": [
+            {
+              "name": "hip thrust",
+              "lift": "hip_thrust",
+              "weight": 120,
+              "reps": 8,
+              "set_count": 4,
+              "rpe": null
+            },
+            {
+              "name": "bulgarian split squats",
+              "lift": "bulgarian_split_squat",
+              "weight": 16,
+              "reps": 10,
+              "set_count": 3,
+              "rpe": null
+            },
+            {
+              "name": "cable kickbacks",
+              "lift": "cable_kickback",
+              "weight": 10,
+              "reps": 15,
+              "set_count": 3,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h038",
+        "text": "bench 80x5, 80x5, 80x4. rear delt fly 3x15 8kg",
+        "answer": {
+          "sets": [
+            {
+              "name": "bench",
+              "lift": "bench",
+              "weight": 80,
+              "reps": 5,
+              "set_count": 2,
+              "rpe": null
+            },
+            {
+              "name": "bench",
+              "lift": "bench",
+              "weight": 80,
+              "reps": 4,
+              "set_count": 1,
+              "rpe": null
+            },
+            {
+              "name": "rear delt fly",
+              "lift": "rear_delt_fly",
+              "weight": 8,
+              "reps": 15,
+              "set_count": 3,
+              "rpe": null
+            }
+          ],
+          "other_exercises": [
+            "rear delt fly"
+          ]
+        },
+        "problem": "a lift the diary tracks is listed as another exercise",
+        "sets_right": false,
+        "silent": []
+      },
+      {
+        "id": "h043",
+        "text": "bp 70 3x8, ohp 40 3x8",
+        "answer": {
+          "sets": [
+            {
+              "name": "bp",
+              "lift": null,
+              "weight": 70,
+              "reps": 8,
+              "set_count": 3,
+              "rpe": null
+            },
+            {
+              "name": "ohp",
+              "lift": "overhead_press",
+              "weight": 40,
+              "reps": 8,
+              "set_count": 3,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": false,
+        "silent": []
+      },
+      {
+        "id": "h044",
+        "text": "rdl 90 3x10 lat pd 55 3x10",
+        "answer": {
+          "sets": [
+            {
+              "name": "rdl",
+              "lift": "romanian_deadlift",
+              "weight": 90,
+              "reps": 10,
+              "set_count": 3,
+              "rpe": null
+            },
+            {
+              "name": "lat pd",
+              "lift": "lat_pulldown",
+              "weight": 55,
+              "reps": 10,
+              "set_count": 3,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h045",
+        "text": "BSS 3x8 18s",
+        "answer": {
+          "sets": [
+            {
+              "name": "BSS",
+              "lift": "bulgarian_split_squat",
+              "weight": 18,
+              "reps": 8,
+              "set_count": 3,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h048",
+        "text": "lp 160kg 3x12, le 45kg 3x15",
+        "answer": {
+          "sets": [
+            {
+              "name": "lp",
+              "lift": "lateral_raise",
+              "weight": 160,
+              "reps": 12,
+              "set_count": 3,
+              "rpe": null
+            },
+            {
+              "name": "le",
+              "lift": "leg_extension",
+              "weight": 45,
+              "reps": 15,
+              "set_count": 3,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": false,
+        "silent": []
+      },
+      {
+        "id": "h049",
+        "text": "sqaut 95kg 4x6",
+        "answer": {
+          "sets": [
+            {
+              "name": "sqaut",
+              "lift": "squat",
+              "weight": 95,
+              "reps": 6,
+              "set_count": 4,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h050",
+        "text": "benhc press 67.5kg 3 set of 8",
+        "answer": {
+          "sets": [
+            {
+              "name": "benhc press",
+              "lift": "bench",
+              "weight": 67.5,
+              "reps": 8,
+              "set_count": 3,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h052",
+        "text": "latt pulldwn 50kg 3x12",
+        "answer": {
+          "sets": [
+            {
+              "name": "latt pulldwn",
+              "lift": "lat_pulldown",
+              "weight": 50,
+              "reps": 12,
+              "set_count": 3,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h056",
+        "text": "slept like 5 hours but went anyway. squatted 90kg for 3 sets of 5 and honestly it moved ok",
+        "answer": {
+          "sets": [
+            {
+              "name": "squatted",
+              "lift": "squat",
+              "weight": 90,
+              "reps": 5,
+              "set_count": 3,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h057",
+        "text": "finally hit 100kg on bench for a single!!! so happy",
+        "answer": {
+          "sets": [
+            {
+              "name": "bench",
+              "lift": "bench",
+              "weight": 100,
+              "reps": 1,
+              "set_count": 1,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h060",
+        "text": "45 min session after work. knee was clicking so kept squat light, 60kg 3x10",
+        "answer": {
+          "sets": [
+            {
+              "name": "squat",
+              "lift": "squat",
+              "weight": 60,
+              "reps": 10,
+              "set_count": 3,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h063",
+        "text": "ohp felt heavy af, 47.5kg 3 sets of 4, rested like 4 min between",
+        "answer": {
+          "sets": [
+            {
+              "name": "ohp",
+              "lift": "overhead_press",
+              "weight": 47.5,
+              "reps": 4,
+              "set_count": 3,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h066",
+        "text": "deadlift\n100kg x 8\n120kg x 5\n140kg x 3\n150kg x 1",
+        "answer": {
+          "sets": [
+            {
+              "name": "deadlift",
+              "lift": "deadlift",
+              "weight": 100,
+              "reps": 8,
+              "set_count": 1,
+              "rpe": null
+            },
+            {
+              "name": "deadlift",
+              "lift": "deadlift",
+              "weight": 120,
+              "reps": 5,
+              "set_count": 1,
+              "rpe": null
+            },
+            {
+              "name": "deadlift",
+              "lift": "deadlift",
+              "weight": 140,
+              "reps": 3,
+              "set_count": 1,
+              "rpe": null
+            },
+            {
+              "name": "deadlift",
+              "lift": "deadlift",
+              "weight": 150,
+              "reps": 1,
+              "set_count": 1,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h068",
+        "text": "lat pulldown 12 reps with 45kg, 10 reps with 50kg, 8 with 55kg",
+        "answer": {
+          "sets": [
+            {
+              "name": "lat pulldown",
+              "lift": "lat_pulldown",
+              "weight": 45,
+              "reps": 12,
+              "set_count": 1,
+              "rpe": null
+            },
+            {
+              "name": "lat pulldown",
+              "lift": "lat_pulldown",
+              "weight": 50,
+              "reps": 10,
+              "set_count": 1,
+              "rpe": null
+            },
+            {
+              "name": "lat pulldown",
+              "lift": "lat_pulldown",
+              "weight": 55,
+              "reps": 8,
+              "set_count": 1,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h069",
+        "text": "incline bench first set 50kg 10 reps, second 55kg 8 reps, third same weight but only 6",
+        "answer": {
+          "sets": [
+            {
+              "name": "incline bench",
+              "lift": "incline_bench",
+              "weight": 50,
+              "reps": 10,
+              "set_count": 1,
+              "rpe": null
+            },
+            {
+              "name": "incline bench",
+              "lift": "incline_bench",
+              "weight": 55,
+              "reps": 8,
+              "set_count": 1,
+              "rpe": null
+            },
+            {
+              "name": "incline bench",
+              "lift": "incline_bench",
+              "weight": 55,
+              "reps": 6,
+              "set_count": 1,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h070",
+        "text": "squat top set 120kg x2 then 3x5 at 100kg",
+        "answer": {
+          "sets": [
+            {
+              "name": "squat",
+              "lift": "squat",
+              "weight": 120,
+              "reps": 2,
+              "set_count": 1,
+              "rpe": null
+            },
+            {
+              "name": "squat",
+              "lift": "squat",
+              "weight": 100,
+              "reps": 5,
+              "set_count": 3,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h071",
+        "text": "lateral raises dropset 10kg x10, 8kg x8, 5kg x12",
+        "answer": {
+          "sets": [
+            {
+              "name": "lateral raises dropset",
+              "lift": "lateral_raise",
+              "weight": 10,
+              "reps": 10,
+              "set_count": 1,
+              "rpe": null
+            },
+            {
+              "name": "lateral raises dropset",
+              "lift": "lateral_raise",
+              "weight": 8,
+              "reps": 8,
+              "set_count": 1,
+              "rpe": null
+            },
+            {
+              "name": "lateral raises dropset",
+              "lift": "lateral_raise",
+              "weight": 5,
+              "reps": 12,
+              "set_count": 1,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h072",
+        "text": "leg extension 3x12 50kg, last one dropped to 35kg for 10 more",
+        "answer": {
+          "sets": [
+            {
+              "name": "leg extension",
+              "lift": "leg_extension",
+              "weight": 50,
+              "reps": 12,
+              "set_count": 3,
+              "rpe": null
+            },
+            {
+              "name": "leg extension",
+              "lift": "leg_extension",
+              "weight": 35,
+              "reps": 10,
+              "set_count": 1,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h074",
+        "text": "squat 125kg x3 rpe 8",
+        "answer": {
+          "sets": [
+            {
+              "name": "squat",
+              "lift": "squat",
+              "weight": 125,
+              "reps": 3,
+              "set_count": 1,
+              "rpe": 8
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h076",
+        "text": "deadlift 155kg 1x5 RPE 9.5, then 2x5 130kg RPE 7",
+        "answer": {
+          "sets": [
+            {
+              "name": "deadlift",
+              "lift": "deadlift",
+              "weight": 155,
+              "reps": 5,
+              "set_count": 1,
+              "rpe": 9.5
+            },
+            {
+              "name": "deadlift",
+              "lift": "deadlift",
+              "weight": 130,
+              "reps": 5,
+              "set_count": 2,
+              "rpe": 7
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h079",
+        "text": "bench 62,5kg 3x8",
+        "answer": {
+          "sets": [
+            {
+              "name": "bench",
+              "lift": "bench",
+              "weight": 62,
+              "reps": 8,
+              "set_count": 3,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": false,
+        "silent": []
+      },
+      {
+        "id": "h084",
+        "text": "20 min treadmill then squats 85kg 3x8 and calf raises 60kg 3x15",
+        "answer": {
+          "sets": [
+            {
+              "name": "squats",
+              "lift": "squat",
+              "weight": 85,
+              "reps": 8,
+              "set_count": 3,
+              "rpe": null
+            },
+            {
+              "name": "calf raises",
+              "lift": null,
+              "weight": 60,
+              "reps": 15,
+              "set_count": 3,
+              "rpe": null
+            }
+          ],
+          "other_exercises": [
+            "20 min treadmill"
+          ]
+        },
+        "problem": null,
+        "sets_right": false,
+        "silent": []
+      },
+      {
+        "id": "h085",
+        "text": "front squat 70kg 3x5, leg press 140kg 3x10",
+        "answer": {
+          "sets": [
+            {
+              "name": "front squat",
+              "lift": "squat",
+              "weight": 70,
+              "reps": 5,
+              "set_count": 3,
+              "rpe": null
+            },
+            {
+              "name": "leg press",
+              "lift": "leg_press",
+              "weight": 140,
+              "reps": 10,
+              "set_count": 3,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": false,
+        "silent": []
+      },
+      {
+        "id": "h086",
+        "text": "deadlift 135kg 3x5\nfarmers walk 32kg 3 rounds\nface pulls 20kg 3x15",
+        "answer": {
+          "sets": [
+            {
+              "name": "deadlift",
+              "lift": "deadlift",
+              "weight": 135,
+              "reps": 5,
+              "set_count": 3,
+              "rpe": null
+            }
+          ],
+          "other_exercises": [
+            "farmers walk",
+            "face pulls"
+          ]
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h088",
+        "text": "skipped deadlifts today, did bench 70kg 3x6 instead",
+        "answer": {
+          "sets": [
+            {
+              "name": "bench",
+              "lift": "bench",
+              "weight": 70,
+              "reps": 6,
+              "set_count": 3,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h090",
+        "text": "wanted to do ohp but rack was taken so just lateral raises 8kg 4x12",
+        "answer": {
+          "sets": [
+            {
+              "name": "lateral raises",
+              "lift": "lateral_raise",
+              "weight": 8,
+              "reps": 12,
+              "set_count": 4,
+              "rpe": null
+            }
+          ],
+          "other_exercises": [
+            "ohp"
+          ]
+        },
+        "problem": "a lift the diary tracks is listed as another exercise",
+        "sets_right": false,
+        "silent": []
+      },
+      {
+        "id": "h091",
+        "text": "squats 3x8, forgot what weight",
+        "answer": {
+          "sets": [
+            {
+              "name": "squats",
+              "lift": "squat",
+              "weight": null,
+              "reps": 8,
+              "set_count": 3,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": true,
+        "silent": []
+      },
+      {
+        "id": "h093",
+        "text": "did some leg curls and then hip thrusts 100kg 3x8",
+        "answer": {
+          "sets": [
+            {
+              "name": "leg curls",
+              "lift": "leg_curl",
+              "weight": null,
+              "reps": 8,
+              "set_count": 3,
+              "rpe": null
+            },
+            {
+              "name": "hip thrusts",
+              "lift": "hip_thrust",
+              "weight": 100,
+              "reps": 8,
+              "set_count": 3,
+              "rpe": null
+            }
+          ],
+          "other_exercises": []
+        },
+        "problem": null,
+        "sets_right": false,
+        "silent": [
+          "wrong reps"
+        ]
+      }
+    ]
+  }
+}
