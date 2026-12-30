@@ -177,6 +177,7 @@ def test_the_command_scores_word_search_and_lists_every_miss(tmp_path, capsys):
     saved = json.loads(path.read_text(encoding="utf-8"))
     assert saved["date"].replace(":", "-") == path.name.split("_")[0]
     assert "BM25" in saved["settings"]["search"]
+    assert "Porter" in saved["settings"]["words"]
     assert saved["all_notes"]["found"] + len(saved["missed"]) == 10
     printed = capsys.readouterr().out
     for question_id in SPLIT["held_back"]:

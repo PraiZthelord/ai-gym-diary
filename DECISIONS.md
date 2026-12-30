@@ -93,3 +93,18 @@ The user was away and asked for the simplest option wherever something was uncle
 - **Ties:** the newer note comes first.
 - **The index is built in memory for each search**, so the diary file is never changed.
 - **The scoring script takes no option for the held-back questions.** They have not been scored.
+
+## 2026-12-31: trim word endings in the word search
+- **Decision:** the user chose to trim word endings in the notes and the questions, so "sign" also finds "signed". It replaces "Word endings are not trimmed" above.
+- **The user chose this after seeing the first tuning score**, where both misses in the "shares a word" group came from word endings. So the better tuning score was partly expected, and doesn't show how the search does on new questions.
+- **Method:** the Porter stemmer built into SQLite. There is no new dependency, and nothing else about the search changed.
+
+| Tuning questions found in the top 5 | Endings kept | Endings trimmed |
+|---|---|---|
+| Shares a word | 3/5 | 5/5 |
+| Different words | 0/5 | 0/5 |
+| All note questions | 3/10 | 5/10 |
+| No-answer questions that got notes anyway (0 is best) | 5/5 | 5/5 |
+
+- **Where:** both results are kept in `evals/results/`: `2026-12-31T00-45-45_word-search.json` (kept, code in commit `991e6b4`) and `2026-12-31T00-53-42_word-search.json` (trimmed).
+- **The held-back questions have still not been scored.**

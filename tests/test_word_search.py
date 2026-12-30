@@ -69,8 +69,13 @@ def test_the_common_words_are_the_published_list():
     assert not {"gym", "train", "workout"} & COMMON_WORDS
 
 
-def test_word_endings_are_not_trimmed(diary):
-    assert search_notes(diary("Two belts."), "belt") == []
+@pytest.mark.parametrize(
+    ("note", "question"),
+    [("Two belts.", "belt"), ("One belt.", "belts"), ("Jumped rope.", "jumping")],
+)
+def test_word_endings_are_trimmed_in_notes_and_questions(diary, note, question):
+    (result,) = search_notes(diary(note), question)
+    assert result.note == note  # the note itself comes back unchanged
 
 
 @pytest.mark.parametrize("question", ["", "  ?!", "zebra", '"', "*", "note:", "_"])

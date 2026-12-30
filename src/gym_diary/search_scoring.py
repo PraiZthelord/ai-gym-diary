@@ -21,8 +21,8 @@ from gym_diary.trial_diary import load_trial_diary
 from gym_diary.word_search import COMMON_WORDS, TOP, search_notes
 
 WORD_SEARCH = {
-    "search": "BM25 (SQLite FTS5, default settings)",
-    "words": "any shared word is enough, endings not trimmed",
+    "search": "BM25 (SQLite FTS5, default weights)",
+    "words": "any shared word is enough, endings trimmed (Porter, built into FTS5)",
     "common_words": f"PostgreSQL 17 english.stop, {len(COMMON_WORDS)} words ignored",
 }
 

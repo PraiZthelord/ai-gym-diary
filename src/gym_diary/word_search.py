@@ -36,7 +36,7 @@ class FoundNote:
 def search_notes(conn: sqlite3.Connection, question: str) -> list[FoundNote]:
     """Return up to 5 notes that share a word with the question, best first.
 
-    Very common words don't count. If scores tie, the newer note comes first.
+    Word endings and very common words don't count. If scores tie, the newer note comes first.
     """
     words = [w for w in re.findall(r"[^\W_]+", question.lower()) if w not in COMMON_WORDS]
     if not words:
@@ -44,7 +44,11 @@ def search_notes(conn: sqlite3.Connection, question: str) -> list[FoundNote]:
     # The index is built in memory for each search, so nothing is added to the diary.
     index = sqlite3.connect(":memory:")
     try:
-        index.execute("CREATE VIRTUAL TABLE notes USING fts5(date UNINDEXED, note)")
+        # "porter" trims word endings in the notes and the question, so "belt" finds "belts".
+        index.execute(
+            "CREATE VIRTUAL TABLE notes"
+            " USING fts5(date UNINDEXED, note, tokenize = 'porter unicode61')"
+        )
         index.executemany(
             "INSERT INTO notes VALUES (?, ?)",
             [tuple(r) for r in conn.execute("SELECT session_date, notes FROM sessions")],
