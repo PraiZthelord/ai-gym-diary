@@ -82,3 +82,14 @@ The first part records why the reviewer works the way it does, and why it reject
 - **What this doesn't show:** that v4 is worse in general. The differences are small, and each prompt was scored only once.
 - **The held-back half has now been seen.** All 100 notes and their earlier mistakes had been read before the split was made, and both prompts have now been scored on it. It can't count as unseen again: the next prompt change needs new notes.
 - **Where:** the results are in `evals/results/`, dated 2026-12-29, and the v4 made-up result holds its full text. `python -m gym_diary.made_up` scores the current prompt again.
+
+## 2026-12-31: word search, the simplest version
+The user was away and asked for the simplest option wherever something was unclear. These choices were written down before the word search was scored.
+
+- **BM25 from SQLite.** It is already built in, so there is no new dependency. Its default settings are kept.
+- **One shared word is enough** for a note to be found. Asking for every word would find almost nothing, because a question has words the note doesn't.
+- **Common words:** the 127 in PostgreSQL's published English list, unchanged. The list in `tests/test_questions.py` is not used, because it was written next to the questions.
+- **Word endings are not trimmed**, so "belt" doesn't find "belts". The earlier plan trimmed them by default and compared four versions. The new request didn't mention either, so both are left out. "Shares a word" in the questions was decided after trimming endings, so this search can miss some of those.
+- **Ties:** the newer note comes first.
+- **The index is built in memory for each search**, so the diary file is never changed.
+- **The scoring script takes no option for the held-back questions.** They have not been scored.
