@@ -1,4 +1,4 @@
-"""Check the 40 questions about the fake diary's notes."""
+"""Check the 40 questions about the fake diary's notes, and that no test file has changed."""
 
 import hashlib
 import json
@@ -17,11 +17,14 @@ QUESTIONS, NO_ANSWER = (
     [json.loads(line) for line in (TRIAL_PATH.parent / name).read_text("utf-8").splitlines()]
     for name in ("questions.jsonl", "no_answer_questions.jsonl")
 )
-# The notes, questions and right answers are fixed. If one of these no longer matches, undo
+# The notes, questions, right answers and split are fixed. If one of these no longer matches, undo
 # the change to the file. Don't update the fingerprint without the user's OK.
 FINGERPRINTS = {
     "diary.jsonl": "9b2309d7ab763eb02dc76b33f91cad836c4ba6e7a432f61ef34fabbcca8c2832",
     "questions.jsonl": "e1d83c0b2f1b65b29a220414d7a198f08ac70926255fa7e29ab13add38999fb6",
+    "number_questions.jsonl": "3f8c1190708787c9f660a7ff5fbd6be4b083ede3fbfcc9c03a8d2c4b219257e5",
+    "no_answer_questions.jsonl": "e17c134c0e16253df620fa07366b6d01b77b338c13b0f0980a689ed75496daf4",
+    "split.json": "dcc248d508bf04f984b7250b02678bf3b1f8a9a03ca8b9bb73d81c4bf68f7db4",
 }
 # Words that say nothing about which note is meant. "gym" and "train" fit almost any day.
 COMMON = (

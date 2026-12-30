@@ -1,3 +1,15 @@
-{"id": "n13", "question": "When did I sprain my shoulder?", "right_dates": [], "written_by": "user_idea_ai_wording"}
-{"id": "n14", "question": "Which pre-workout did I take?", "right_dates": [], "written_by": "user_idea_ai_wording"}
-{"id": "n15", "question": "Who did I exchange numbers with at the gym?", "right_dates": [], "written_by": "user_idea_ai_wording"}
+{"id": "n13", "question": "When did I sprain my shoulder?", "right_dates": [], "written_by": "user_idea_ai_wording", "kind": "topic_never_mentioned"}
+{"id": "n14", "question": "Which pre-workout did I take?", "right_dates": [], "written_by": "user_idea_ai_wording", "kind": "topic_never_mentioned"}
+{"id": "n15", "question": "Who did I exchange numbers with at the gym?", "right_dates": [], "written_by": "user_idea_ai_wording", "kind": "topic_never_mentioned"}
+{"id": "n44", "question": "What's my best close-grip bench?", "right_dates": [], "written_by": "ai", "kind": "lift_never_logged", "lift": "close_grip_bench"}
+{"id": "n45", "question": "When did I last do skull crushers?", "right_dates": [], "written_by": "ai", "kind": "lift_never_logged", "lift": "skull_crusher"}
+{"id": "n46", "question": "How much weight do I use on the pec deck?", "right_dates": [], "written_by": "ai", "kind": "lift_never_logged", "lift": "chest_fly"}
+{"id": "n47", "question": "What did I use for Bulgarian split squats last time?", "right_dates": [], "written_by": "ai", "kind": "lift_never_logged", "lift": "bulgarian_split_squat"}
+{"id": "n48", "question": "What did I bench in June?", "right_dates": [], "written_by": "ai", "kind": "outside_dates", "start": "2025-06-01", "end": "2025-06-30"}
+{"id": "n49", "question": "How heavy was I squatting back in March?", "right_dates": [], "written_by": "ai", "kind": "outside_dates", "start": "2025-03-01", "end": "2025-03-31"}
+{"id": "n50", "question": "How did my training go in May?", "right_dates": [], "written_by": "ai", "kind": "outside_dates", "start": "2025-05-01", "end": "2025-05-31"}
+{"id": "n51", "question": "How much do I pay for my new gym?", "right_dates": [], "written_by": "ai", "kind": "near_miss", "near_date": "2025-11-08"}
+{"id": "n52", "question": "What weight class am I in for the meet?", "right_dates": [], "written_by": "ai", "kind": "near_miss", "near_date": "2025-10-13"}
+{"id": "n53", "question": "What's the name of my usual lifting buddy?", "right_dates": [], "written_by": "ai", "kind": "near_miss", "near_date": "2025-09-15"}
+{"id": "n54", "question": "When did I last go for a run?", "right_dates": [], "written_by": "ai", "kind": "topic_never_mentioned"}
+{"id": "n55", "question": "When did I get a massage?", "right_dates": [], "written_by": "ai", "kind": "topic_never_mentioned"}

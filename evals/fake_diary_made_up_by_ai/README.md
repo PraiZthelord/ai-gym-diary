@@ -17,8 +17,8 @@ question.
 ## Questions about the notes
 
 `questions.jsonl` has 40 questions, written before any search code and fixed on
-2026-12-29. They are not split into tuning and held-back questions yet. One question per
-line. The ids skip n13 to n15, which moved to the no-answer questions.
+2026-12-29. One question per line. The ids skip n13 to n15, which moved to the no-answer
+questions.
 
 - `right_dates`: the 1 to 3 days whose notes answer it.
 - `shares_word`: whether the question shares a key word with every right note (true) or
@@ -27,12 +27,70 @@ line. The ids skip n13 to n15, which moved to the no-answer questions.
 - `written_by`: `ai` for n01, n03 and n16 to n43. `user_idea_ai_wording` for the others:
   the user's ideas, with the wording tidied by AI.
 
-`no_answer_questions.jsonl` has questions the diary can't answer. It isn't finished: more
-are added in step 3.2b.
-
 How a search will be scored, decided before any search code:
 
 - A question counts as found if at least one of its right dates is in the top 5.
 - How many of all the right dates are in the top 5 is reported next to that.
 
 `tests/test_questions.py` fails if a question, a right answer or a note changes.
+
+## Questions with no answer
+
+`no_answer_questions.jsonl` has 15 questions the diary can't answer. The right reply is
+"I don't know". n13 to n15 are the user's ideas, with the wording tidied by AI. AI wrote
+the rest. `kind` says why there is no answer:
+
+- `lift_never_logged` (4): the diary has no sets of that `lift`
+- `outside_dates` (3): it asks about a time before the first day in the diary
+- `near_miss` (3): the note on `near_date` is about the same thing but doesn't say
+- `topic_never_mentioned` (5): no note is about it
+
+Code checks the first two kinds. The other two can only be checked by reading the notes.
+
+## Questions about numbers
+
+`number_questions.jsonl` has 20 questions written by AI, 4 for each `function`:
+
+- `best_set`: the heaviest set. If weights tie, more reps wins, then the earlier day.
+- `lift_history`: every set of a lift
+- `count_training_days`: days with at least one set. Days with only a note don't count.
+- `last_session`: the sets on the latest day with that lift
+- `count_lift_days`: days with at least one set of that lift
+
+Every question is asked on 2025-12-30, so "last month" is November 2025. `start` and `end`
+are both included. They are empty when the question names no time, and `end` is 2025-12-30
+when the time runs up to today ("this month", "since August").
+
+`python -m gym_diary.question_set --answers` works out `answer` and `right_dates` (the days
+the answer comes from). It reads `diary.jsonl` directly, not through the app's SQL.
+`last_session` and `count_lift_days` aren't in the app yet, and its `best_set` can't take
+dates yet. Those come in step 3.5.
+
+## Tuning and held-back questions
+
+`split.json` puts each of the 75 questions in one of two parts. It was made on 2026-12-30,
+before any search code, with seed 2026. `python -m gym_diary.question_set --split` makes
+it again.
+
+| | Tuning | Held back |
+|---|---|---|
+| Notes | 10 | 30 |
+| Numbers | 5 | 15 |
+| No answer | 5 | 10 |
+
+The pick is random inside each group (`shares_word`, `function` or `kind`), so both parts
+have about the same mix. Settings may only be chosen with the tuning questions.
+
+No question is in both parts, but the two parts use the same 60 days, so some days are used
+by both. For the notes there are three:
+
+| Note | Tuning | Held back |
+|---|---|---|
+| 2025-07-15 | n29 | n03 |
+| 2025-09-15 | n35 | n53 (near miss) |
+| 2025-10-13 | n10 | n52 (near miss) |
+
+Counting the number questions too, 17 days are used by both parts.
+
+The user approved the number questions, the no-answer questions and the split on
+2026-12-30. They are fixed from then on. `tests/test_questions.py` fails if one changes.
