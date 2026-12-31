@@ -171,3 +171,20 @@ Written before `note_answer.py` was run on any evaluation question. The local AI
 - **Rule: score once, no adjustments.** A repeat may only check that the result is the same. Changing the prompt or a model needs a new entry and the user's OK. If Ollama fails and no score was shown, that run doesn't count.
 - **This isn't a clean test.** The tuning questions and their closest notes had been seen before the prompt was written. The groups are small, and AI wrote the notes and the questions.
 - **The held-back questions are untouched.**
+
+## 2026-12-31: letting the AI decide, tuning result: limits missed
+Scored once with the rules above, on the FAKE diary. The code was committed first (`3cab38d`).
+
+| Limit | Result | At most |
+|---|---|---|
+| A: wrong (answered a question that has no answer) | **5 of 5, missed** | 1 |
+| B: "I don't know" | 0 of 9 | 2 |
+| B: wrong | 0 of 9 | 1 |
+| Broken, all questions | 0 of 15 | 0 |
+
+- **It never said "I don't know".** The user's guess was 4 of 5 no-answer questions right. The result was 0 of 5.
+- **It picks well when there is an answer:** a right note for 9 of 9, all 10 right dates, and no wrong dates beside them.
+- **n36,** whose right note was not among the 5, was wrong: it named 3 dates.
+- **Likely cause, a guess:** it picks the note that fits best instead of checking whether the answer is written in it. The result holds only dates, not reasons.
+- **Nothing was adjusted, and the run was not repeated.** The held-back questions are untouched.
+- **Where:** `evals/results/2026-12-31T14-22-31_note-answers.json`.
