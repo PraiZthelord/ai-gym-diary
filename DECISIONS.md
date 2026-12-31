@@ -231,10 +231,11 @@ Scored once with the settings above, on the FAKE diary. The code was committed f
 - **Answered without an answer in the diary:** n51 and n54. **Wrongly "I don't know":** n37. **Extra wrong date:** n28 and n29.
 - **Both versions got the same 5 notes** for every question.
 - **How sure this is:** the groups are small, replies can change between runs, and the new version was designed after seeing the old one fail on these questions.
-- **Not checked by the evaluator.**
+- **Checked by the evaluator afterwards,** from the saved files only. All the numbers above match. It also counted fully clean answers: every right date among the 5 and no wrong one, or "I don't know" when none of the 5 is right. That is 9 of 15 for both versions. n15, n44 and n49 became clean, and n28, n29 and n37 stopped being clean. Wrong dates named in total: 8 before, 6 now.
+- **The improvement could be luck:** if both versions were equally good, 3 better and 0 worse on the no-answer questions would still look this one-sided about 1 time in 4 (exact paired test, p = 0.25).
 - **Where:** `evals/results/2026-12-31T15-16-13_note-answers.json`. The old result is `2026-12-31T14-22-31_note-answers.json`.
 
 **The user's decisions:**
-- **Keep the one-note-at-a-time version for now,** because it is clearly better. It has **not passed**.
+- **Keep the one-note-at-a-time version for now,** because it is better at saying "I don't know", but not shown to be better overall. It has **not passed**. (The reason first said "clearly better". The user agreed to correct it after the evaluator's check.)
 - **No more changes based on these 15 questions.** If it is improved later, new questions are written first.
 - **The answer screen,** when it is built, must always show the original note and its date under the answer.
