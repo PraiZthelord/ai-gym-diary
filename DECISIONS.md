@@ -143,3 +143,31 @@ Scored once with the settings above, on the FAKE diary. The code was committed f
 - **Decision:** the user chose not to combine the two searches for now.
 - **Why:** word search found nothing that meaning search missed.
 - **How sure this is:** it rests on the 10 tuning note questions about the FAKE diary. The held-back questions have still not been scored.
+
+## 2026-12-31: letting the AI decide which notes answer, limits fixed before scoring
+Written before `note_answer.py` was run on any evaluation question. The local AI reads the 5 notes closest to a question and names the dates of those that answer it. No dates means "I don't know".
+
+- **Why not a cut-off score:** in a one-time look at the 15 tuning questions, no single score separated the questions with an answer from those without. There is no saved result for that look.
+- **Models:** `qwen3-vl:8b`, ID `9cf69da2b16d097f7def535917c4b55a95d6c7ee5700eb69ab86b01b3cfca487`, reads the notes. `nomic-embed-text:latest`, ID `0a109f422b47e3a30ba2b10eca18548e944e8a23073ee3f3e947efcf3c45e59f`, finds them.
+- **Prompt:** `INSTRUCTIONS` in `note_answer.py`, SHA-256 `1843e06e9e80ea4af24b0bd1dfd4dfbe660a834437355450584f1ace77890f29`.
+- **Today** is 2025-12-30 for every question.
+
+**Groups,** worked out from the search in the same run:
+- **A:** the 5 questions with no answer in the diary.
+- **B:** note questions with a right note among the 5 found. 9 are expected.
+- **C:** note questions without one. Only n36 is expected. If the groups differ, nothing is scored.
+
+**Each question gets one outcome:** right (at least one right date), wrong (dates, but none right), "I don't know" (no dates) or broken (a reply the code refuses, or no answer within 120 seconds). In A, any date is wrong. The user asked for the reviewer's advice on the limits and to do what it says:
+
+| Limit | At most |
+|---|---|
+| A: wrong | 1 of 5 |
+| B: "I don't know" | 2 of 9 |
+| B: wrong | 1 of 9 |
+| Broken, all questions | 0 of 15 |
+
+- **Shown without a limit:** wrong dates named beside a right one, how many right dates were named, and n36, where "I don't know" is the good outcome.
+- **The user's guess,** given before scoring: "my guess is 4 of 5" no-answer questions correctly get "I don't know".
+- **Rule: score once, no adjustments.** A repeat may only check that the result is the same. Changing the prompt or a model needs a new entry and the user's OK. If Ollama fails and no score was shown, that run doesn't count.
+- **This isn't a clean test.** The tuning questions and their closest notes had been seen before the prompt was written. The groups are small, and AI wrote the notes and the questions.
+- **The held-back questions are untouched.**

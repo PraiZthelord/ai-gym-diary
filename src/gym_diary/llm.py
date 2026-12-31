@@ -109,15 +109,20 @@ def embed_question(question: str) -> list[float]:
 
 def embed_model_id() -> str:
     """Return the ID of the installed embedding model. Another version has another ID."""
+    return installed_model_id(f"{EMBED_MODEL}:latest")
+
+
+def installed_model_id(name: str) -> str:
+    """Return the ID of an installed model. The name must be exact, with the part after ":"."""
     models = _call("/api/tags").get("models")
     if not isinstance(models, list) or not all(isinstance(model, dict) for model in models):
         raise ModelError("Ollama sent an unexpected list of models")
     for model in models:
-        if model.get("name") == f"{EMBED_MODEL}:latest":
+        if model.get("name") == name:
             if not isinstance(model.get("digest"), str):
-                raise ModelError(f"Ollama did not give the ID of {EMBED_MODEL}")
+                raise ModelError(f"Ollama did not give the ID of {name}")
             return model["digest"]
-    raise ModelUnavailable(f"{EMBED_MODEL} is not installed. Run: ollama pull {EMBED_MODEL}")
+    raise ModelUnavailable(f"{name} is not installed. Run: ollama pull {name}")
 
 
 def _embed(texts: list[str]) -> list[list[float]]:

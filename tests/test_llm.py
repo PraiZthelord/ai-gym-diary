@@ -17,6 +17,7 @@ from gym_diary.llm import (
     embed_model_id,
     embed_notes,
     embed_question,
+    installed_model_id,
 )
 
 SCHEMA = {"type": "object", "properties": {"reps": {"type": "integer"}}, "required": ["reps"]}
@@ -357,3 +358,11 @@ def test_proxy_settings_are_ignored_for_the_model_id(ollama, monkeypatch):
     model = {"name": "nomic-embed-text:latest", "digest": "0a109f"}
     ollama.replies["/api/tags"] = (200, {"models": [model]})
     assert embed_model_id() == "0a109f"
+
+
+def test_the_id_of_any_installed_model_can_be_read_by_its_exact_name(ollama):
+    models = [{"name": "qwen3-vl:4b", "digest": "aaa"}, {"name": "qwen3-vl:8b", "digest": "bbb"}]
+    ollama.replies["/api/tags"] = (200, {"models": models})
+    assert installed_model_id("qwen3-vl:8b") == "bbb"
+    with pytest.raises(ModelUnavailable, match="ollama pull qwen3-vl"):
+        installed_model_id("qwen3-vl")
