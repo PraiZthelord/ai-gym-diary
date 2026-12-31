@@ -1,4 +1,4 @@
-"""Talk to a language model running on this computer through Ollama.
+"""Talk to the models running on this computer through Ollama.
 
 What the user types is private: it only goes to this computer, and nothing here logs it
 or repeats it in an error message.
@@ -7,6 +7,7 @@ Check that it works with: python -m gym_diary.llm
 """
 
 import json
+import math
 from http.client import HTTPException
 from urllib.error import HTTPError
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
@@ -21,6 +22,9 @@ MAX_TEXT_LENGTH = 4000
 CONTEXT_TOKENS = 8192  # room for instructions, text and answer; Ollama silently cuts any excess
 MAX_ANSWER_TOKENS = 1024
 
+EMBED_MODEL = "nomic-embed-text"
+VECTOR_LENGTH = 768  # how many numbers this model returns for each text
+
 # Qwen's thinking models ignore Ollama's think=false and can use up the whole answer
 # thinking. Starting the answer with an empty thinking block makes them skip it.
 SKIP_THINKING = "<think>\n\n</think>\n\n"
@@ -32,6 +36,10 @@ class ModelError(Exception):
 
 class ModelUnavailable(ModelError):
     """The model can't be asked at all, for example because Ollama is off."""
+
+
+class TextTooLong(ModelError):
+    """The text doesn't fit in the model."""
 
 
 class _RefuseRedirects(HTTPRedirectHandler):
@@ -83,6 +91,45 @@ def ask_json(instructions: str, text: str, schema: dict, model: str = DEFAULT_MO
     return answer
 
 
+def embed_notes(notes: list[str]) -> list[list[float]]:
+    """Turn each note into a vector: a list of numbers that stands for its meaning.
+
+    The vectors come back in the same order as the notes. They are as private as the notes.
+    """
+    return _embed([f"search_document: {note}" for note in notes])
+
+
+def embed_question(question: str) -> list[float]:
+    """Turn a question into a vector that can be compared with the notes' vectors."""
+    return _embed([f"search_query: {question}"])[0]
+
+
+def _embed(texts: list[str]) -> list[list[float]]:
+    """The model expects each text to start with what it is: a document or a query."""
+    if not texts:
+        return []
+    _local_model_info(EMBED_MODEL)  # refuses a cloud model before any text is sent
+    # Without truncate=False, Ollama silently cuts text that is too long for the model.
+    reply = _post("/api/embed", {"model": EMBED_MODEL, "input": texts, "truncate": False})
+    vectors = reply.get("embeddings")
+    if (
+        not isinstance(vectors, list)
+        or len(vectors) != len(texts)
+        or not all(_is_vector(vector) for vector in vectors)
+    ):
+        raise ModelError("the model did not return one usable vector for each text")
+    return vectors
+
+
+def _is_vector(value) -> bool:
+    return (
+        isinstance(value, list)
+        and len(value) == VECTOR_LENGTH
+        and all(type(number) in (int, float) and math.isfinite(number) for number in value)
+        and any(value)  # all zeros can't be compared with anything
+    )
+
+
 def _local_model_info(model: str) -> dict:
     """Return Ollama's details about a model, refusing models that run in the cloud."""
     info = _post("/api/show", {"model": model})
@@ -107,6 +154,8 @@ def _post(path: str, body: dict) -> dict:
         if exc.code == 404:
             model = body["model"]
             raise ModelUnavailable(f"{model} is not installed. Run: ollama pull {model}") from None
+        if exc.code == 400 and _says_too_long(exc):
+            raise TextTooLong("the text is too long for the model") from None
         raise ModelUnavailable(f"Ollama reported an error (code {exc.code})") from None
     except TimeoutError:
         raise ModelError(f"the model did not answer within {TIMEOUT_SECONDS} seconds") from None
@@ -117,6 +166,13 @@ def _post(path: str, body: dict) -> dict:
     if not isinstance(reply, dict):
         raise ModelError("Ollama sent an unexpected reply")
     return reply
+
+
+def _says_too_long(error: HTTPError) -> bool:
+    try:
+        return b"exceeds the context length" in error.read()
+    except (OSError, HTTPException):
+        return False
 
 
 def _check() -> None:

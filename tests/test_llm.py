@@ -9,7 +9,14 @@ from urllib.parse import urlsplit
 import pytest
 
 from gym_diary import llm
-from gym_diary.llm import ModelError, ModelUnavailable, ask_json
+from gym_diary.llm import (
+    ModelError,
+    ModelUnavailable,
+    TextTooLong,
+    ask_json,
+    embed_notes,
+    embed_question,
+)
 
 SCHEMA = {"type": "object", "properties": {"reps": {"type": "integer"}}, "required": ["reps"]}
 SECRET = "private words 12345"
@@ -193,3 +200,112 @@ def test_bad_replies_are_errors_that_never_show_private_text(ollama, reply, capl
     assert error.value.__suppress_context__ or error.value.__context__ is None
     assert caplog.records == []
     assert capfd.readouterr() == ("", "")
+
+
+def vector(first, size=768):
+    """A made-up vector that can be recognised by its first number."""
+    return [first] + [0.5] * (size - 1)
+
+
+def embed_reply(*vectors):
+    return (200, {"embeddings": list(vectors)})
+
+
+def test_notes_become_vectors_in_the_same_order(ollama):
+    ollama.replies["/api/embed"] = embed_reply(vector(0.1), vector(0.2))
+    assert embed_notes(["belt felt tight", "slept badly"]) == [vector(0.1), vector(0.2)]
+    assert ollama.requests == [
+        ("/api/show", {"model": "nomic-embed-text"}),
+        (
+            "/api/embed",
+            {
+                "model": "nomic-embed-text",
+                "input": ["search_document: belt felt tight", "search_document: slept badly"],
+                "truncate": False,  # otherwise Ollama silently cuts long notes
+            },
+        ),
+    ]
+
+
+def test_a_question_becomes_one_vector(ollama):
+    ollama.replies["/api/embed"] = embed_reply(vector(0.3))
+    assert embed_question("when was I tired?") == vector(0.3)
+    path, body = ollama.requests[-1]
+    assert path == "/api/embed"
+    assert body["input"] == ["search_query: when was I tired?"]
+
+
+def test_no_notes_need_no_model(ollama):
+    assert embed_notes([]) == []
+    assert ollama.requests == []
+
+
+@pytest.mark.parametrize("info", [{"remote_host": "https://ollama.com:443"}, {"remote_model": "x"}])
+@pytest.mark.parametrize("embed", [embed_question, lambda text: embed_notes([text])])
+def test_cloud_models_never_see_text_to_embed(ollama, info, embed):
+    ollama.replies["/api/show"] = (200, info)
+    with pytest.raises(ModelError, match="cloud"):
+        embed(SECRET)
+    assert ollama.paths() == ["/api/show"]
+    assert SECRET not in str(ollama.requests)
+
+
+def test_embedding_model_not_installed(ollama):
+    ollama.replies["/api/show"] = (404, {"error": "not found"})
+    with pytest.raises(ModelUnavailable, match="ollama pull nomic-embed-text"):
+        embed_question("tired")
+
+
+BAD_EMBED_REPLIES = [
+    (400, {"error": f"the input length exceeds the context length {SECRET}"}),
+    (200, {"unexpected": SECRET}),
+    (200, {"embeddings": SECRET}),
+    (200, {"embeddings": None}),
+    embed_reply(vector(0.1)),  # one vector for two notes
+    embed_reply(vector(0.1), vector(0.2), vector(0.3)),
+    embed_reply(vector(0.1), SECRET),
+    embed_reply(vector(0.1), []),
+    embed_reply(vector(0.1), vector(0.2, size=767)),
+    embed_reply(vector(0.1), vector(0.2, size=769)),
+    embed_reply(vector(0.1), vector(SECRET)),
+    embed_reply(vector(0.1), vector(None)),
+    embed_reply(vector(0.1), vector(True)),
+    embed_reply(vector(0.1), vector(float("nan"))),
+    embed_reply(vector(0.1), vector(float("inf"))),
+    embed_reply(vector(0.1), [0.0] * 768),  # no direction, so it can't be compared
+]
+
+
+@pytest.mark.parametrize("reply", BAD_EMBED_REPLIES)
+def test_bad_vectors_are_errors_that_never_show_private_text(ollama, reply, caplog, capfd):
+    ollama.replies["/api/embed"] = reply
+    with pytest.raises(ModelError) as error:
+        embed_notes([SECRET, "slept badly"])
+    assert SECRET not in str(error.value)
+    assert error.value.__cause__ is None
+    assert error.value.__suppress_context__ or error.value.__context__ is None
+    assert caplog.records == []
+    assert capfd.readouterr() == ("", "")
+
+
+def test_text_that_is_too_long_has_its_own_error(ollama):
+    # The exact reply of the real Ollama
+    reply = {"error": "the input length exceeds the context length"}
+    ollama.replies["/api/embed"] = (400, reply)
+    with pytest.raises(TextTooLong, match="too long"):
+        embed_notes(["slept badly"])
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        (400, {"error": "something else"}),
+        (500, {"error": "the input length exceeds the context length"}),
+        # The connection closes before the promised 999 bytes arrive
+        (400, b"{", ("Content-Length", "999")),
+    ],
+)
+def test_other_ollama_errors_are_not_called_too_long(ollama, reply):
+    ollama.replies["/api/embed"] = reply
+    with pytest.raises(ModelUnavailable, match=f"code {reply[0]}"):
+        embed_notes(["slept badly"])
