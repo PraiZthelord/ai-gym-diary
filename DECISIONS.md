@@ -212,3 +212,29 @@ The user approved this one new version after the first one missed its limits. Th
 - **Rule: score once, no adjustments.** If it misses the limits again, stop and tell the user.
 - **This isn't a clean test.** The new version was designed after seeing how the first one failed on these same 15 questions. The rule in the prompt about another person, thing, exercise or time was written knowing those failures.
 - **The held-back questions are untouched.**
+
+## 2026-12-31: one note at a time, tuning result: limits missed
+Scored once with the settings above, on the FAKE diary. The code was committed first (`95c447d`). The old version is the one that saw all 5 notes at once.
+
+| 15 tuning questions | Old | New | At most |
+|---|---|---|---|
+| A: wrong (answered a question that has no answer) | 5 of 5 | **2 of 5, missed** | 1 |
+| B: "I don't know" | 0 of 9 | 1 of 9 | 2 |
+| B: wrong | 0 of 9 | 0 of 9 | 1 |
+| Broken, all questions | 0 of 15 | 0 of 15 | 0 |
+| B: named a right note | 9 of 9 | 8 of 9 | no limit |
+| B: right dates named | 10 of 10 | 9 of 10 | no limit |
+| B: right answers with an extra wrong date | 0 | 2 | no limit |
+| n36, whose right note was not among the 5 | wrong | wrong | no limit |
+| Seconds for one question: usual, slowest | not timed | 6.4, 8.2 | no limit |
+
+- **Answered without an answer in the diary:** n51 and n54. **Wrongly "I don't know":** n37. **Extra wrong date:** n28 and n29.
+- **Both versions got the same 5 notes** for every question.
+- **How sure this is:** the groups are small, replies can change between runs, and the new version was designed after seeing the old one fail on these questions.
+- **Not checked by the evaluator.**
+- **Where:** `evals/results/2026-12-31T15-16-13_note-answers.json`. The old result is `2026-12-31T14-22-31_note-answers.json`.
+
+**The user's decisions:**
+- **Keep the one-note-at-a-time version for now,** because it is clearly better. It has **not passed**.
+- **No more changes based on these 15 questions.** If it is improved later, new questions are written first.
+- **The answer screen,** when it is built, must always show the original note and its date under the answer.

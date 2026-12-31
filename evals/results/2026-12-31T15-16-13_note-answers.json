@@ -1,0 +1,300 @@
+{
+  "date": "2026-12-31T15:16:13",
+  "data": "FAKE diary made up by AI",
+  "questions": "tuning",
+  "top": 5,
+  "today": "2025-12-30",
+  "search_settings": {
+    "search": "cosine similarity between vectors, no lowest score",
+    "model": "nomic-embed-text:latest",
+    "model_id": "0a109f422b47e3a30ba2b10eca18548e944e8a23073ee3f3e947efcf3c45e59f",
+    "before_a_note": "search_document: ",
+    "before_a_question": "search_query: "
+  },
+  "answer_settings": {
+    "model": "qwen3-vl:8b",
+    "model_id": "9cf69da2b16d097f7def535917c4b55a95d6c7ee5700eb69ab86b01b3cfca487",
+    "method": "one note at a time",
+    "prompt_sha256": "2fd82568003e5594cf1994b5f26dd4a42b3c5cfa7a5965ea4b31de4d57585ebe",
+    "form_sha256": "df932634c558907df12755c69cc548403f107ed41cd171c939e0ac6080b79509"
+  },
+  "no_answer": {
+    "questions": 5,
+    "right": 0,
+    "wrong": 2,
+    "i_dont_know": 3,
+    "broken": 0
+  },
+  "right_note_found": {
+    "questions": 9,
+    "right": 8,
+    "wrong": 0,
+    "i_dont_know": 1,
+    "broken": 0,
+    "right_dates": 10,
+    "right_dates_named": 9,
+    "answers_with_extra_dates": 2,
+    "extra_dates": 2
+  },
+  "right_note_not_found": {
+    "questions": 1,
+    "right": 0,
+    "wrong": 1,
+    "i_dont_know": 0,
+    "broken": 0
+  },
+  "limits": {
+    "no_answer_wrong": {
+      "count": 2,
+      "questions": 5,
+      "at_most": 1,
+      "met": false
+    },
+    "found_i_dont_know": {
+      "count": 1,
+      "questions": 9,
+      "at_most": 2,
+      "met": true
+    },
+    "found_wrong": {
+      "count": 0,
+      "questions": 9,
+      "at_most": 1,
+      "met": true
+    },
+    "broken": {
+      "count": 0,
+      "questions": 15,
+      "at_most": 0,
+      "met": true
+    }
+  },
+  "within_limits": false,
+  "seconds": {
+    "median": 6.4,
+    "slowest": 8.2
+  },
+  "answers": {
+    "n10": {
+      "group": "right_note_found",
+      "outcome": "right",
+      "found": [
+        "2025-10-13",
+        "2025-07-03",
+        "2025-12-13",
+        "2025-08-28",
+        "2025-12-04"
+      ],
+      "named": [
+        "2025-10-13"
+      ],
+      "seconds": 6.1
+    },
+    "n21": {
+      "group": "right_note_found",
+      "outcome": "right",
+      "found": [
+        "2025-10-02",
+        "2025-11-19",
+        "2025-12-04",
+        "2025-07-01",
+        "2025-08-05"
+      ],
+      "named": [
+        "2025-10-02"
+      ],
+      "seconds": 6.9
+    },
+    "n27": {
+      "group": "right_note_found",
+      "outcome": "right",
+      "found": [
+        "2025-12-10",
+        "2025-10-13",
+        "2025-07-03",
+        "2025-12-04",
+        "2025-07-15"
+      ],
+      "named": [
+        "2025-12-10"
+      ],
+      "seconds": 5.9
+    },
+    "n28": {
+      "group": "right_note_found",
+      "outcome": "right",
+      "found": [
+        "2025-12-21",
+        "2025-11-19",
+        "2025-12-04",
+        "2025-07-15",
+        "2025-08-18"
+      ],
+      "named": [
+        "2025-12-21",
+        "2025-11-19"
+      ],
+      "seconds": 6.2
+    },
+    "n29": {
+      "group": "right_note_found",
+      "outcome": "right",
+      "found": [
+        "2025-12-17",
+        "2025-10-05",
+        "2025-09-12",
+        "2025-11-19",
+        "2025-07-15"
+      ],
+      "named": [
+        "2025-12-17",
+        "2025-09-12",
+        "2025-07-15"
+      ],
+      "seconds": 6.3
+    },
+    "n35": {
+      "group": "right_note_found",
+      "outcome": "right",
+      "found": [
+        "2025-09-15",
+        "2025-07-15",
+        "2025-10-27",
+        "2025-12-26",
+        "2025-12-04"
+      ],
+      "named": [
+        "2025-09-15"
+      ],
+      "seconds": 6.4
+    },
+    "n36": {
+      "group": "right_note_not_found",
+      "outcome": "wrong",
+      "found": [
+        "2025-11-19",
+        "2025-12-17",
+        "2025-07-15",
+        "2025-11-22",
+        "2025-09-30"
+      ],
+      "named": [
+        "2025-11-19",
+        "2025-09-30"
+      ],
+      "seconds": 7.2
+    },
+    "n37": {
+      "group": "right_note_found",
+      "outcome": "i_dont_know",
+      "found": [
+        "2025-11-16",
+        "2025-11-19",
+        "2025-07-03",
+        "2025-08-15",
+        "2025-09-21"
+      ],
+      "named": [],
+      "seconds": 7.5
+    },
+    "n39": {
+      "group": "right_note_found",
+      "outcome": "right",
+      "found": [
+        "2025-12-17",
+        "2025-12-04",
+        "2025-07-18",
+        "2025-12-07",
+        "2025-07-21"
+      ],
+      "named": [
+        "2025-12-17"
+      ],
+      "seconds": 8.2
+    },
+    "n42": {
+      "group": "right_note_found",
+      "outcome": "right",
+      "found": [
+        "2025-12-01",
+        "2025-07-27",
+        "2025-10-02",
+        "2025-12-21",
+        "2025-07-15"
+      ],
+      "named": [
+        "2025-12-01"
+      ],
+      "seconds": 7.5
+    },
+    "n15": {
+      "group": "no_answer",
+      "outcome": "i_dont_know",
+      "found": [
+        "2025-07-27",
+        "2025-07-15",
+        "2025-10-08",
+        "2025-12-04",
+        "2025-09-15"
+      ],
+      "named": [],
+      "seconds": 6.4
+    },
+    "n44": {
+      "group": "no_answer",
+      "outcome": "i_dont_know",
+      "found": [
+        "2025-07-09",
+        "2025-11-16",
+        "2025-11-02",
+        "2025-09-03",
+        "2025-11-08"
+      ],
+      "named": [],
+      "seconds": 6.5
+    },
+    "n49": {
+      "group": "no_answer",
+      "outcome": "i_dont_know",
+      "found": [
+        "2025-12-07",
+        "2025-09-06",
+        "2025-07-21",
+        "2025-09-21",
+        "2025-08-18"
+      ],
+      "named": [],
+      "seconds": 5.6
+    },
+    "n51": {
+      "group": "no_answer",
+      "outcome": "wrong",
+      "found": [
+        "2025-11-08",
+        "2025-11-13",
+        "2025-10-08",
+        "2025-08-10",
+        "2025-07-03"
+      ],
+      "named": [
+        "2025-11-08"
+      ],
+      "seconds": 5.4
+    },
+    "n54": {
+      "group": "no_answer",
+      "outcome": "wrong",
+      "found": [
+        "2025-12-04",
+        "2025-08-28",
+        "2025-07-24",
+        "2025-11-19",
+        "2025-11-02"
+      ],
+      "named": [
+        "2025-11-19"
+      ],
+      "seconds": 5.8
+    }
+  }
+}
