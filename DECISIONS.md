@@ -121,3 +121,20 @@ Written before the meaning search was run on any evaluation question.
 - **How to read it:** the two groups are shown separately. With 10 questions, a gap of 1 or 2 could be luck. Meaning search always fills all 5 places, so all 5 no-answer questions will get notes.
 - **This score doesn't decide whether to keep meaning search.** That needs at least 5 more of the 30 held-back questions than word search.
 - **The held-back questions have not been scored.** They stay untouched until the user says the whole search design is finished.
+
+## 2026-12-31: meaning search, tuning result
+Scored once with the settings above, on the FAKE diary. The code was committed first (`84bf68b`).
+
+| Tuning questions found in the top 5 | Word search | Meaning search |
+|---|---|---|
+| Shares a word | 5/5 | 5/5 |
+| Different words | 0/5 | 4/5 |
+| All note questions | 5/10 | 9/10 |
+| Right notes found | 5/11 | 10/11 |
+| No-answer questions that got notes anyway (0 is best) | 5/5 | 5/5 |
+
+- **The user's guess** was 5 of the 5 "different words" questions. The result was 4.
+- **Only meaning search finds** n29, n35, n37 and n39. **Only word search finds** none. Both miss n36.
+- **Limits:** there are only 10 questions, AI wrote the notes and the questions, and meaning search always fills all 5 places.
+- **This does not decide whether to keep meaning search.** The held-back questions have still not been scored.
+- **Where:** `evals/results/2026-12-31T13-51-40_meaning-search.json`.
