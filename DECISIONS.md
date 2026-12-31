@@ -108,3 +108,16 @@ The user was away and asked for the simplest option wherever something was uncle
 
 - **Where:** both results are kept in `evals/results/`: `2026-12-31T00-45-45_word-search.json` (kept, code in commit `991e6b4`) and `2026-12-31T00-53-42_word-search.json` (trimmed).
 - **The held-back questions have still not been scored.**
+
+## 2026-12-31: meaning search, settings fixed before scoring
+Written before the meaning search was run on any evaluation question.
+
+- **Model:** `nomic-embed-text:latest`, ID `0a109f422b47`, through Ollama on this computer. The user chose it, and no other model is tried. The scoring script stops if another version is installed.
+- **Special text:** `search_document: ` before a note and `search_query: ` before a question, as the model's makers say.
+- **Search:** cosine similarity between the question and every note. The top 5 come back, and on a tie the newer note comes first. There is no lowest score, so notes come back even when none fits.
+- **Vectors are kept in memory** and never saved.
+- **The user's guess**, in their words: "My guess before scoring: meaning search finds 5 of the 5 'different words' questions."
+- **Rule: score once, no adjustments.** One saved run on the 10 note questions and 5 no-answer questions of the tuning part, whatever the result. The run may be repeated only to check that it gives the same result.
+- **How to read it:** the two groups are shown separately. With 10 questions, a gap of 1 or 2 could be luck. Meaning search always fills all 5 places, so all 5 no-answer questions will get notes.
+- **This score doesn't decide whether to keep meaning search.** That needs at least 5 more of the 30 held-back questions than word search.
+- **The held-back questions have not been scored.** They stay untouched until the user says the whole search design is finished.

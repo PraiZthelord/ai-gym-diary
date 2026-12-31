@@ -8,6 +8,7 @@ import pytest
 from gym_diary import question_set as qs
 from gym_diary import search_scoring
 from gym_diary.db import connect
+from gym_diary.llm import ModelUnavailable
 from gym_diary.search_scoring import (
     count_found,
     load_tuning_questions,
@@ -17,6 +18,7 @@ from gym_diary.search_scoring import (
     summary,
 )
 from gym_diary.trial_diary import TRIAL_PATH
+from gym_diary.word_search import FoundNote
 
 DAYS = qs.read_lines(TRIAL_PATH)
 SPLIT = json.loads(qs.SPLIT_PATH.read_text(encoding="utf-8"))
@@ -187,7 +189,123 @@ def test_the_command_scores_word_search_and_lists_every_miss(tmp_path, capsys):
 
 
 def test_there_is_no_option_for_the_held_back_questions(tmp_path):
-    for arguments in (["--held-back"], ["--save", "held_back"]):
+    for arguments in (
+        ["--held-back"],
+        ["--save", "held_back"],
+        ["--meaning", "--held-back"],
+        ["--meaning", "--meaning"],
+        ["--meaning", "--save", "--save"],
+        ["diary.db"],
+    ):
         with pytest.raises(SystemExit):
             main(arguments, tmp_path)
     assert list(tmp_path.iterdir()) == []
+
+
+MODEL_ID = "0a109f422b47" + "0" * 52
+
+
+@pytest.fixture
+def meaning(monkeypatch):
+    """A made-up meaning search that finds n29 and n10 and nothing else. Never asks Ollama."""
+
+    class Fake:
+        model_id = MODEL_ID
+        fail_at = None
+
+    fake = Fake()
+    fake.asked = []
+
+    def search(conn, question):
+        question = BY_TEXT[question]
+        fake.asked.append(question["id"])
+        if len(fake.asked) == fake.fail_at:
+            raise ModelUnavailable("can't reach Ollama")
+        dates = question["right_dates"] if question["id"] in ("n10", "n29") else WRONG
+        return [FoundNote(date, "private note text", 0.5) for date in dates]
+
+    monkeypatch.setattr(search_scoring, "search_notes_by_meaning", search)
+    monkeypatch.setattr(search_scoring, "embed_model_id", lambda: fake.model_id)
+    return fake
+
+
+def test_the_word_search_command_never_uses_the_meaning_search(meaning, tmp_path):
+    main(["--save"], tmp_path)
+    (path,) = tmp_path.iterdir()
+    assert path.name.endswith("_word-search.json")
+    assert meaning.asked == []
+    saved = json.loads(path.read_text(encoding="utf-8"))
+    old = json.loads(
+        (search_scoring.RESULTS_FOLDER / "2026-12-31T00-53-42_word-search.json").read_text("utf-8")
+    )
+    assert {**saved, "date": ""} == {**old, "date": ""}
+
+
+def test_the_meaning_search_is_saved_only_when_asked(meaning, tmp_path):
+    main(["--meaning"], tmp_path)
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("arguments", [["--meaning", "--save"], ["--save", "--meaning"]])
+def test_the_meaning_search_is_saved_with_its_settings(meaning, tmp_path, arguments):
+    main(arguments, tmp_path)
+    (path,) = tmp_path.iterdir()
+    assert path.name.endswith("_meaning-search.json")
+    text = path.read_text(encoding="utf-8")
+    saved = json.loads(text)
+    assert saved["settings"] == {
+        "search": "cosine similarity between vectors, no lowest score",
+        "model": "nomic-embed-text:latest",
+        "model_id": MODEL_ID,
+        "before_a_note": "search_document: ",
+        "before_a_question": "search_query: ",
+    }
+    assert "FAKE" in saved["data"] and saved["questions"] == "tuning" and saved["top"] == 5
+    assert saved["all_notes"] == counts(10, 2, 11, 3)
+    assert "private note text" not in text
+    assert not [q["id"] for q in ALL_QUESTIONS if q["question"] in text]
+    assert not [day["date"] for day in DAYS if day["note"] in text]
+
+
+def test_only_tuning_questions_reach_the_meaning_search(meaning, tmp_path):
+    main(["--meaning"], tmp_path)
+    assert sorted(meaning.asked) == [i for i in SPLIT["tuning"] if not i.startswith("s")]
+
+
+def test_questions_that_only_one_search_finds_are_listed(meaning, tmp_path, capsys):
+    main(["--meaning", "--save"], tmp_path)
+    (path,) = tmp_path.iterdir()
+    compared = json.loads(path.read_text(encoding="utf-8"))["compared_with_word_search"]
+    # Word search finds the five that share a word. Both find n10.
+    shares_word = [q["id"] for q in load_tuning_questions()[0] if q["shares_word"]]
+    assert compared == {
+        "settings": search_scoring.WORD_SEARCH,
+        "word_search_found": 5,
+        "only_word_search": [i for i in shares_word if i != "n10"],
+        "only_meaning_search": ["n29"],
+    }
+    printed = capsys.readouterr().out
+    assert "Word search on the same questions: found 5 of 10" in printed
+    assert "Only the word search finds: " + ", ".join(compared["only_word_search"]) in printed
+    assert "Only the meaning search finds: n29" in printed
+
+
+@pytest.mark.parametrize("model_id", ["", "1a109f422b47", "0a109f422b4"])
+def test_another_version_of_the_model_is_refused_before_any_question(
+    meaning, tmp_path, capsys, model_id
+):
+    meaning.model_id = model_id
+    with pytest.raises(SystemExit, match="0a109f422b47"):
+        main(["--meaning", "--save"], tmp_path)
+    assert meaning.asked == []
+    assert list(tmp_path.iterdir()) == []
+    assert capsys.readouterr().out == ""
+
+
+@pytest.mark.parametrize("fail_at", [1, 8, 15])
+def test_if_the_model_fails_partway_no_score_is_shown_or_saved(meaning, tmp_path, capsys, fail_at):
+    meaning.fail_at = fail_at
+    with pytest.raises(SystemExit, match="can't reach Ollama.*[Nn]othing was scored or saved"):
+        main(["--meaning", "--save"], tmp_path)
+    assert list(tmp_path.iterdir()) == []
+    assert capsys.readouterr().out == ""

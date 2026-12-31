@@ -14,6 +14,7 @@ from gym_diary.llm import (
     ModelUnavailable,
     TextTooLong,
     ask_json,
+    embed_model_id,
     embed_notes,
     embed_question,
 )
@@ -48,7 +49,9 @@ def ollama(monkeypatch):
             body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             fake.requests.append((self.path, body))
             time.sleep(fake.delay)
-            status, reply, *headers = fake.replies[self.path]
+            self.answer(*fake.replies[self.path])
+
+        def answer(self, status, reply, *headers):
             data = reply if isinstance(reply, bytes) else json.dumps(reply).encode()
             self.send_response(status)
             for name, value in headers:
@@ -56,11 +59,9 @@ def ollama(monkeypatch):
             self.end_headers()
             self.wfile.write(data)
 
-        def do_GET(self):  # only reached if a redirect is followed
+        def do_GET(self):  # for the list of models, or if a redirect is followed
             fake.requests.append((self.path, None))
-            self.send_response(200)
-            self.end_headers()
-            self.wfile.write(b'{"message": {"content": "{}"}}')
+            self.answer(*fake.replies.get(self.path, (200, {"message": {"content": "{}"}})))
 
         def log_message(self, *args):
             pass
@@ -309,3 +310,50 @@ def test_other_ollama_errors_are_not_called_too_long(ollama, reply):
     ollama.replies["/api/embed"] = reply
     with pytest.raises(ModelUnavailable, match=f"code {reply[0]}"):
         embed_notes(["slept badly"])
+
+
+OTHER_MODELS = [
+    {"name": "nomic-embed-text:v1", "digest": "aaa"},
+    {"name": "someone/nomic-embed-text:latest", "digest": "bbb"},
+]
+
+
+def test_the_model_id_is_read_from_ollama(ollama):
+    model = {"name": "nomic-embed-text:latest", "digest": "0a109f"}
+    ollama.replies["/api/tags"] = (200, {"models": [*OTHER_MODELS, model]})
+    assert embed_model_id() == "0a109f"
+    assert ollama.requests == [("/api/tags", None)]
+
+
+def test_the_model_id_is_missing_if_only_other_models_are_installed(ollama):
+    ollama.replies["/api/tags"] = (200, {"models": OTHER_MODELS})
+    with pytest.raises(ModelUnavailable, match="ollama pull nomic-embed-text"):
+        embed_model_id()
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        (200, {}),
+        (200, {"models": None}),
+        (200, {"models": ["nomic-embed-text:latest"]}),
+        (200, {"models": [{"name": "nomic-embed-text:latest"}]}),
+        (200, {"models": [{"name": "nomic-embed-text:latest", "digest": 5}]}),
+        (404, {}),
+        (500, {}),
+        (302, {}, ("Location", "/elsewhere")),
+    ],
+)
+def test_a_bad_list_of_models_is_an_error(ollama, reply):
+    ollama.replies["/api/tags"] = reply
+    with pytest.raises(ModelError):
+        embed_model_id()
+    assert ollama.paths() == ["/api/tags"]
+
+
+def test_proxy_settings_are_ignored_for_the_model_id(ollama, monkeypatch):
+    monkeypatch.setenv("http_proxy", "http://127.0.0.1:9")
+    monkeypatch.delenv("no_proxy", raising=False)
+    model = {"name": "nomic-embed-text:latest", "digest": "0a109f"}
+    ollama.replies["/api/tags"] = (200, {"models": [model]})
+    assert embed_model_id() == "0a109f"
