@@ -188,3 +188,27 @@ Scored once with the rules above, on the FAKE diary. The code was committed firs
 - **Likely cause, a guess:** it picks the note that fits best instead of checking whether the answer is written in it. The result holds only dates, not reasons.
 - **Nothing was adjusted, and the run was not repeated.** The held-back questions are untouched.
 - **Where:** `evals/results/2026-12-31T14-22-31_note-answers.json`.
+
+## 2026-12-31: asking the AI about one note at a time, settings fixed before scoring
+The user approved this one new version after the first one missed its limits. This was written before the new version was run on any evaluation question.
+
+- **What changes:** the AI sees one of the 5 notes at a time and fills in a form with 3 fields, in this order: what exact information the question asks for, what the note says about it (or "nothing"), and whether it answers (true or false). The code collects the notes with true. None means "I don't know".
+- **What stays the same:** the search, both models and their IDs, today (2025-12-30), the groups, the counting rules and the limits of the first scoring above.
+- **Broken:** a form with a missing, extra or wrong field, or with the fields in another order. One broken form makes the whole question broken. "Within 120 seconds" now applies to each note.
+- **Prompt:** SHA-256 `2fd82568003e5594cf1994b5f26dd4a42b3c5cfa7a5965ea4b31de4d57585ebe`. **Form:** SHA-256 `df932634c558907df12755c69cc548403f107ed41cd171c939e0ac6080b79509`.
+- **A form that says "nothing" but answers true** still counts as true, because only the last field decides.
+- **Tried only on made-up notes,** 15 questions at a time. The prompt was never changed. The first set reused 5 notes from the first version, so the reviewer asked for a second set with only new notes. `python -m gym_diary.note_answer` runs the second set.
+
+| Made-up questions | First set: old version | First set: new version | Second set: old version | Second set: new version |
+|---|---|---|---|---|
+| With an answer: as expected | 5/6 | 4/6 | 5/6 | 5/6 |
+| No answer: correctly "I don't know" | 7/9 | 8/9 | 8/9 | 9/9 |
+| All as expected | 12/15 | 12/15 | 13/15 | 14/15 |
+| Usual time for one question | 0.7 s | 5.7 s | 0.6 s | 5.0 s |
+
+- **These made-up questions predict little:** the first version does well on them too, but answered all 5 no-answer tuning questions.
+- **Replies can change between runs,** even with the same settings: the old version got 13/15 in 1 of the reviewer's 8 runs on the second set and 14/15 in the other 7. So the two versions are about level there, and one tuning score can shift by a question.
+- **The old version's numbers and the first set** come from one-time comparisons. The old code and the 5 reused notes are in commit `cc325ee`.
+- **Rule: score once, no adjustments.** If it misses the limits again, stop and tell the user.
+- **This isn't a clean test.** The new version was designed after seeing how the first one failed on these same 15 questions. The rule in the prompt about another person, thing, exercise or time was written knowing those failures.
+- **The held-back questions are untouched.**

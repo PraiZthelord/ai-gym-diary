@@ -8,9 +8,12 @@ Results hold question ids, dates, counts and settings, but no questions or notes
 """
 
 import hashlib
+import json
 import sys
 from datetime import date, datetime
 from pathlib import Path
+from statistics import median
+from time import perf_counter
 
 from gym_diary.db import is_fake
 from gym_diary.llm import (
@@ -21,7 +24,7 @@ from gym_diary.llm import (
     installed_model_id,
 )
 from gym_diary.meaning_search import search_notes_by_meaning
-from gym_diary.note_answer import INSTRUCTIONS, notes_that_answer
+from gym_diary.note_answer import INSTRUCTIONS, SCHEMA, notes_that_answer
 from gym_diary.question_set import TODAY, TUNING
 from gym_diary.scoring import RESULTS_FOLDER
 from gym_diary.search_scoring import load_tuning_questions, meaning_settings, save_result
@@ -30,6 +33,9 @@ from gym_diary.word_search import TOP
 
 # The version chosen before scoring, as shown by: ollama list
 ANSWER_MODEL_ID = "9cf69da2b16d"
+
+# The first version, which gave the AI all 5 notes at once
+OLD_RESULT = RESULTS_FOLDER / "2026-12-31T14-22-31_note-answers.json"
 
 # The groups. For a note question, it depends on whether the search found a right note.
 NO_ANSWER, FOUND, NOT_FOUND = "no_answer", "right_note_found", "right_note_not_found"
@@ -93,6 +99,10 @@ def score_answers() -> dict:
         **counts,
         "limits": limits,
         "within_limits": all(limit["met"] for limit in limits.values()),
+        "seconds": {
+            "median": median(a["seconds"] for a in answers.values()),
+            "slowest": max(a["seconds"] for a in answers.values()),
+        },
         "answers": answers,
     }
 
@@ -105,7 +115,9 @@ def _answer_settings() -> dict:
     return {
         "model": DEFAULT_MODEL,
         "model_id": model_id,
+        "method": "one note at a time",
         "prompt_sha256": hashlib.sha256(INSTRUCTIONS.encode()).hexdigest(),
+        "form_sha256": hashlib.sha256(json.dumps(SCHEMA).encode()).hexdigest(),
     }
 
 
@@ -121,13 +133,22 @@ def _groups(notes: list[dict], no_answers: list[dict], found: dict) -> dict[str,
 
 
 def _answer(conn, question: dict, found: list[str]) -> dict:
-    """Ask the AI one question and say what came out."""
+    """Ask the AI one question. Say what came out and how long it took, with its search."""
+    start = perf_counter()
     try:
         chosen = notes_that_answer(conn, question["question"], date.fromisoformat(TODAY))
     except (ModelUnavailable, TextTooLong):
         raise  # nothing was learned about the AI's answers, so the whole run stops
     except ModelError as exc:
-        return {"outcome": BROKEN, "found": found, "named": [], "error": str(exc)}
+        seconds = round(perf_counter() - start, 1)
+        return {
+            "outcome": BROKEN,
+            "found": found,
+            "named": [],
+            "error": str(exc),
+            "seconds": seconds,
+        }
+    seconds = round(perf_counter() - start, 1)
     named = [note.date for note in chosen]
     if not set(named) <= set(found):
         raise CannotScore(f"{question['id']}: the two searches found different notes")
@@ -135,7 +156,7 @@ def _answer(conn, question: dict, found: list[str]) -> dict:
         outcome = I_DONT_KNOW
     else:
         outcome = RIGHT if set(named) & set(question["right_dates"]) else WRONG
-    return {"outcome": outcome, "found": found, "named": named}
+    return {"outcome": outcome, "found": found, "named": named, "seconds": seconds}
 
 
 def _count(answers) -> dict[str, int]:
@@ -213,7 +234,44 @@ def summary(result: dict) -> str:
             f" in {found['answers_with_extra_dates']} answers"
         ),
     ]
+    seconds = result["seconds"]
+    lines.append(
+        f"Seconds for one question: usually {seconds['median']}, slowest {seconds['slowest']}"
+    )
     return "\n".join(lines + _not_good(result))
+
+
+def side_by_side(old: dict, new: dict) -> str:
+    """Show the counts of the first version next to this one."""
+    rows = [("", "Old", "New")]
+
+    def add(text, value):
+        rows.append((text, value(old), value(new)))
+
+    add("Named a right note", lambda r: f"{r[FOUND][RIGHT]} of {r[FOUND]['questions']}")
+    add(
+        'Said "I don\'t know" when there is no answer',
+        lambda r: f"{r[NO_ANSWER][I_DONT_KNOW]} of {r[NO_ANSWER]['questions']}",
+    )
+    for name, text, _ in LIMITS:
+        add(
+            text,
+            lambda r, name=name: (
+                f"{r['limits'][name]['count']} of {r['limits'][name]['questions']}"
+            ),
+        )
+    for question_id in EXPECTED_NOT_FOUND:
+        add(
+            f"{question_id}, whose right note was not among the 5",
+            lambda r, i=question_id: r["answers"][i]["outcome"].replace(
+                "i_dont_know", "I don't know"
+            ),
+        )
+    add("Within the limits", lambda r: "yes" if r["within_limits"] else "no")
+    lines = [f"{text:<55}{before:<14}{now}" for text, before, now in rows]
+    same = all(old["answers"][i]["found"] == a["found"] for i, a in new["answers"].items())
+    lines.append(f"Both had the same 5 notes for every question: {'yes' if same else 'no'}")
+    return "\n".join(lines)
 
 
 def _not_good(result: dict) -> list[str]:
@@ -238,6 +296,7 @@ def _not_good(result: dict) -> list[str]:
 def main(arguments: list[str], folder: Path = RESULTS_FOLDER) -> None:
     if arguments:
         raise SystemExit("This command takes no options")
+    old = json.loads(OLD_RESULT.read_text(encoding="utf-8"))
     now = datetime.now()
     try:
         result = {"date": now.isoformat(timespec="seconds"), **score_answers()}
@@ -245,6 +304,8 @@ def main(arguments: list[str], folder: Path = RESULTS_FOLDER) -> None:
         raise SystemExit(f"Problem: {exc}. Nothing was scored or saved.") from None
     path = save_result(result, "note-answers", now, folder)
     print(summary(result))
+    print()
+    print(side_by_side(old, result))
     print(f"Saved to {path}")
 
 

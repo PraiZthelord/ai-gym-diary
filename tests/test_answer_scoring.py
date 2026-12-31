@@ -271,10 +271,13 @@ def test_the_saved_file_has_the_settings_and_no_private_text(fake, tmp_path):
     assert saved["answer_settings"] == {
         "model": "qwen3-vl:8b",
         "model_id": QWEN_ID,
-        # The prompt written down in DECISIONS.md. Another prompt needs a new entry there.
-        "prompt_sha256": "1843e06e9e80ea4af24b0bd1dfd4dfbe660a834437355450584f1ace77890f29",
+        "method": "one note at a time",
+        # The prompt and form written down in DECISIONS.md. Others need a new entry there.
+        "prompt_sha256": "2fd82568003e5594cf1994b5f26dd4a42b3c5cfa7a5965ea4b31de4d57585ebe",
+        "form_sha256": "df932634c558907df12755c69cc548403f107ed41cd171c939e0ac6080b79509",
     }
     assert set(saved["answers"]) == set(IDS)
+    assert saved["answers"]["n21"].pop("seconds") >= 0
     assert saved["answers"]["n21"] == {
         "group": "right_note_found",
         "outcome": "right",
@@ -324,3 +327,42 @@ def test_the_result_is_saved_before_it_is_shown(fake, tmp_path, monkeypatch, cap
     with pytest.raises(OSError, match="disk full"):
         main([], tmp_path)
     assert capsys.readouterr().out == ""
+
+
+def test_the_time_of_each_question_is_measured(fake, run, monkeypatch, capsys):
+    # Two clock readings per question: they take 1, 2, ... 15 seconds.
+    readings = [moment for n in range(1, 16) for moment in (100 * n, 101 * n)]
+    monkeypatch.setattr(answer_scoring, "perf_counter", lambda: readings.pop(0))
+    fake.answers[IDS[2]] = ModelError("a broken reply")  # its time counts too
+    result = run()
+    assert [result["answers"][i]["seconds"] for i in IDS] == list(range(1, 16))
+    assert result["seconds"] == {"median": 8, "slowest": 15}
+    assert "Seconds for one question: usually 8, slowest 15" in capsys.readouterr().out
+
+
+def test_the_old_and_new_results_are_shown_side_by_side(fake, run, capsys):
+    fake.answers[A[0]] = WRONG[:1]
+    fake.answers["n21"] = []
+    run()
+    lines = [" ".join(line.split()) for line in capsys.readouterr().out.splitlines()]
+    # The old column is the real first result: it answered everything.
+    for line in (
+        "Old New",
+        "Named a right note 9 of 9 8 of 9",
+        'Said "I don\'t know" when there is no answer 0 of 5 4 of 5',
+        "Answered a question that has no answer 5 of 5 1 of 5",
+        'Said "I don\'t know" with a right note among the 5 0 of 9 1 of 9',
+        "Named only wrong notes with a right note among the 5 0 of 9 0 of 9",
+        "Broken replies 0 of 15 0 of 15",
+        "n36, whose right note was not among the 5 wrong I don't know",
+        "Within the limits no yes",
+        "Both had the same 5 notes for every question: no",  # the fake search differs
+    ):
+        assert line in lines, line
+
+
+def test_the_same_five_notes_are_recognised(fake, run, capsys):
+    old = json.loads(answer_scoring.OLD_RESULT.read_text(encoding="utf-8"))
+    fake.found = {i: old["answers"][i]["found"] for i in IDS}
+    run()
+    assert "Both had the same 5 notes for every question: yes" in capsys.readouterr().out
