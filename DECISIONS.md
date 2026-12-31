@@ -138,3 +138,8 @@ Scored once with the settings above, on the FAKE diary. The code was committed f
 - **Limits:** there are only 10 questions, AI wrote the notes and the questions, and meaning search always fills all 5 places.
 - **This does not decide whether to keep meaning search.** The held-back questions have still not been scored.
 - **Where:** `evals/results/2026-12-31T13-51-40_meaning-search.json`.
+
+## 2026-12-31: don't combine word search and meaning search for now
+- **Decision:** the user chose not to combine the two searches for now.
+- **Why:** word search found nothing that meaning search missed.
+- **How sure this is:** it rests on the 10 tuning note questions about the FAKE diary. The held-back questions have still not been scored.
