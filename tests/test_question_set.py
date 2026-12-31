@@ -85,7 +85,7 @@ def test_some_answers_read_from_the_diary_by_hand():
 
 
 def test_the_existing_sql_functions_agree():
-    """Two separate ways of working it out. best_set can't take dates yet, so those are skipped."""
+    """Two separate ways of working it out. Other lifts and dates are in test_queries.py."""
     conn = load_trial_diary()
     checked = Counter()
     for q in NUMBER:
@@ -103,7 +103,7 @@ def test_the_existing_sql_functions_agree():
             found = lift_history(conn, q["lift"], *dates)
             assert [(s.date, s.weight_kg, s.reps) for s in found] == expected, q["id"]
         elif q["function"] == "count_training_days":
-            assert count_training_days(conn, *dates) == q["answer"], q["id"]
+            assert count_training_days(conn, *dates).count == q["answer"], q["id"]
         else:
             continue
         checked[q["function"]] += 1

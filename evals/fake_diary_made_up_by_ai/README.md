@@ -63,8 +63,7 @@ when the time runs up to today ("this month", "since August").
 
 `python -m gym_diary.question_set --answers` works out `answer` and `right_dates` (the days
 the answer comes from). It reads `diary.jsonl` directly, not through the app's SQL.
-`last_session` and `count_lift_days` aren't in the app yet, and its `best_set` can't take
-dates yet. Those come in step 3.5.
+The app has the same five functions in `src/gym_diary/queries.py`, written separately with SQL.
 
 ## Tuning and held-back questions
 
