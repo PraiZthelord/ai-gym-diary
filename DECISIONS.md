@@ -239,3 +239,17 @@ Scored once with the settings above, on the FAKE diary. The code was committed f
 - **Keep the one-note-at-a-time version for now,** because it is better at saying "I don't know", but not shown to be better overall. It has **not passed**. (The reason first said "clearly better". The user agreed to correct it after the evaluator's check.)
 - **No more changes based on these 15 questions.** If it is improved later, new questions are written first.
 - **The answer screen,** when it is built, must always show the original note and its date under the answer.
+
+## 2026-12-31: number questions use tool calling
+- **The user's decision:** the local AI picks one of the 5 number functions, or none, and copies the lift and time words exactly from the question. Code checks the words, finds the lift and works out the dates. SQL finds the number. The AI never calculates or writes numbers.
+- **If the lift or time is unclear,** it gives no number and says why. If no function fits, it searches the notes, as now.
+- **The safety net** is a line above every answer: "I understood: ...". There are no lists of forbidden words.
+- **Mistakes are possible,** so we measure right, wrong and refused.
+- **Not approved:** a plan with fixed wordings and no AI, which the reviewer had recommended.
+- **Tool calling is supported:** Ollama 0.40.3 lists it for `qwen3-vl:8b`, and 7 of 8 replies to throwaway questions were as expected. One was empty after 86 seconds. So the JSON form isn't needed.
+- **The plan:** `docs/number_questions_plan.md`.
+
+## 2027-01-02: number questions plan approved
+- **Approved by the user,** including the times in part 3 of the plan.
+- **Limits, fixed before anything is scored:** at most 2 wrong and 6 refused of 30 new questions.
+- **One change, for step B:** `find_lift` also learns "squatted", "squatting", "benched", "benching", "deadlifted" and "deadlifting", as nicknames.
