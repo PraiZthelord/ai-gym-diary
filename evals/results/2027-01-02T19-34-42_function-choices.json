@@ -1,0 +1,269 @@
+{
+  "date": "2027-01-02T19:34:42",
+  "data": "practice questions about the FAKE diary, made up by AI",
+  "today": "2025-12-30",
+  "settings": {
+    "model": "qwen3-vl:8b",
+    "model_id": "9cf69da2b16d097f7def535917c4b55a95d6c7ee5700eb69ab86b01b3cfca487",
+    "thinking": true,
+    "instructions_sha256": "007d3c280bf9f1c1e95a359d5439b6984df39834e77c0ddf117ff7fcb981de45",
+    "tools_sha256": "5f21c6844ea0c4e2ed7da63504f1037d75a547cd2338c43d271d5833b63088f5"
+  },
+  "counts": {
+    "right": 24,
+    "wrong": 0,
+    "refused": 6
+  },
+  "number_questions": {
+    "right": 15,
+    "wrong": 0,
+    "refused": 5
+  },
+  "no_function_fits": {
+    "right": 9,
+    "wrong": 0,
+    "refused": 1
+  },
+  "limits": {
+    "wrong": {
+      "at_most": 2,
+      "met": true
+    },
+    "refused": {
+      "at_most": 6,
+      "met": true
+    }
+  },
+  "within_limits": true,
+  "seconds": {
+    "median": 7.05,
+    "slowest": 35.0
+  },
+  "answers": {
+    "t01": {
+      "outcome": "right",
+      "choice": {
+        "function": "best_set",
+        "lift": "squat",
+        "start": "2025-10-01",
+        "end": "2025-12-30"
+      },
+      "seconds": 23.9
+    },
+    "t02": {
+      "outcome": "right",
+      "choice": {
+        "function": "best_set",
+        "lift": "lat_pulldown",
+        "start": "2025-07-01",
+        "end": "2025-07-31"
+      },
+      "seconds": 7.6
+    },
+    "t03": {
+      "outcome": "right",
+      "choice": {
+        "function": "best_set",
+        "lift": "deadlift",
+        "start": "2025-11-19",
+        "end": "2025-12-30"
+      },
+      "seconds": 8.2
+    },
+    "t04": {
+      "outcome": "refused",
+      "why": "the lift or time was unclear",
+      "seconds": 14.2
+    },
+    "t05": {
+      "outcome": "right",
+      "choice": {
+        "function": "last_session",
+        "lift": "barbell_row",
+        "start": null,
+        "end": "2025-12-30"
+      },
+      "seconds": 8.7
+    },
+    "t06": {
+      "outcome": "right",
+      "choice": {
+        "function": "last_session",
+        "lift": "squat",
+        "start": null,
+        "end": "2025-12-30"
+      },
+      "seconds": 5.8
+    },
+    "t07": {
+      "outcome": "right",
+      "choice": {
+        "function": "last_session",
+        "lift": "bench",
+        "start": "2025-08-01",
+        "end": "2025-08-31"
+      },
+      "seconds": 26.4
+    },
+    "t08": {
+      "outcome": "right",
+      "choice": {
+        "function": "last_session",
+        "lift": "hip_thrust",
+        "start": null,
+        "end": "2025-12-30"
+      },
+      "seconds": 6.3
+    },
+    "t09": {
+      "outcome": "refused",
+      "why": "the model's answer was too long and got cut off",
+      "seconds": 35.0
+    },
+    "t10": {
+      "outcome": "refused",
+      "why": "the lift or time was unclear",
+      "seconds": 5.2
+    },
+    "t11": {
+      "outcome": "right",
+      "choice": {
+        "function": "lift_history",
+        "lift": "squat",
+        "start": "2025-09-01",
+        "end": "2025-09-30"
+      },
+      "seconds": 9.3
+    },
+    "t12": {
+      "outcome": "right",
+      "choice": {
+        "function": "lift_history",
+        "lift": "romanian_deadlift",
+        "start": null,
+        "end": "2025-12-30"
+      },
+      "seconds": 8.9
+    },
+    "t13": {
+      "outcome": "right",
+      "choice": {
+        "function": "count_lift_days",
+        "lift": "deadlift",
+        "start": "2025-01-01",
+        "end": "2025-12-30"
+      },
+      "seconds": 6.1
+    },
+    "t14": {
+      "outcome": "right",
+      "choice": {
+        "function": "count_lift_days",
+        "lift": "barbell_row",
+        "start": "2025-08-01",
+        "end": "2025-08-31"
+      },
+      "seconds": 4.9
+    },
+    "t15": {
+      "outcome": "right",
+      "choice": {
+        "function": "count_lift_days",
+        "lift": "leg_press",
+        "start": null,
+        "end": "2025-12-30"
+      },
+      "seconds": 6.3
+    },
+    "t16": {
+      "outcome": "refused",
+      "why": "the lift or time was unclear",
+      "seconds": 10.4
+    },
+    "t17": {
+      "outcome": "refused",
+      "why": "the lift or time was unclear",
+      "seconds": 7.0
+    },
+    "t18": {
+      "outcome": "right",
+      "choice": {
+        "function": "count_training_days",
+        "lift": null,
+        "start": "2025-09-01",
+        "end": "2025-09-30"
+      },
+      "seconds": 9.4
+    },
+    "t19": {
+      "outcome": "right",
+      "choice": {
+        "function": "count_training_days",
+        "lift": null,
+        "start": "2025-10-02",
+        "end": "2025-12-30"
+      },
+      "seconds": 6.9
+    },
+    "t20": {
+      "outcome": "right",
+      "choice": {
+        "function": "count_training_days",
+        "lift": null,
+        "start": "2025-08-01",
+        "end": "2025-12-30"
+      },
+      "seconds": 7.1
+    },
+    "t21": {
+      "outcome": "right",
+      "why": "sent to the notes",
+      "seconds": 8.1
+    },
+    "t22": {
+      "outcome": "right",
+      "why": "sent to the notes",
+      "seconds": 5.9
+    },
+    "t23": {
+      "outcome": "right",
+      "why": "sent to the notes",
+      "seconds": 27.1
+    },
+    "t24": {
+      "outcome": "right",
+      "why": "sent to the notes",
+      "seconds": 5.3
+    },
+    "t25": {
+      "outcome": "refused",
+      "why": "the model's answer was too long and got cut off",
+      "seconds": 35.0
+    },
+    "t26": {
+      "outcome": "right",
+      "why": "sent to the notes",
+      "seconds": 7.0
+    },
+    "t27": {
+      "outcome": "right",
+      "why": "sent to the notes",
+      "seconds": 5.6
+    },
+    "t28": {
+      "outcome": "right",
+      "why": "sent to the notes",
+      "seconds": 4.7
+    },
+    "t29": {
+      "outcome": "right",
+      "why": "sent to the notes",
+      "seconds": 5.2
+    },
+    "t30": {
+      "outcome": "right",
+      "why": "sent to the notes",
+      "seconds": 6.1
+    }
+  }
+}

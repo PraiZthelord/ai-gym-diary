@@ -283,3 +283,22 @@ Scored once with the settings above, on the FAKE diary. The code was committed f
 - **Settings:** `qwen3-vl:8b`, ID `9cf69da2b16d`, thinking on. Instructions: SHA-256 `007d3c280bf9f1c1e95a359d5439b6984df39834e77c0ddf117ff7fcb981de45`. Tools: SHA-256 `5f21c6844ea0c4e2ed7da63504f1037d75a547cd2338c43d271d5833b63088f5`. Both are from commit `e738d67`.
 - **Rule: score once,** only after the user says so, with `python -m gym_diary.choice_scoring`.
 - **What the score won't show:** lifts the app doesn't know, such as "front squat", and "last month" in a number question. Claude wrote both the instructions and the questions, so real questions may be harder.
+
+## 2027-01-02: number function choices, result: within the limits, but only just
+Scored once with the rules above, on practice questions about the FAKE diary. The code and questions were committed first (`094e418`).
+
+| | Result | At most |
+|---|---|---|
+| Right | 24 of 30 | |
+| Wrong | 0 of 30 | 2 |
+| Refused | 6 of 30 | 6 |
+| Number questions right | 15 of 20 | |
+| "No function fits" right | 9 of 10 | |
+| Seconds for one question: usual, slowest | 7.05, 35.0 | |
+
+- **Refused, expected beforehand:** t04 ("before September"), t16 ("from July to September") and t17 ("last two weeks"). The code doesn't know these times.
+- **Refused, not expected:** t09 and t25, because the AI's reply, including its thinking, got too long and was cut off. And t10, because the AI's lift words weren't in the question. It probably copied "deadlift" from "deadlifting", but its words weren't saved.
+- **How sure this is:** one more refusal would have missed the limit, and another run could differ. If these were a random sample of real questions, the exact 95% ranges would be 0% to 12% wrong and 8% to 39% refused. Claude wrote both the instructions and the questions, so real questions may be harder.
+- **Checked by the evaluator** from the saved files only, without asking the AI again. All counts match.
+- **No changes based on these 30 questions** may be scored on them again. New questions are needed for that.
+- **Where:** `evals/results/2027-01-02T19-34-42_function-choices.json`.
