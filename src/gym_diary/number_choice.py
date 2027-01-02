@@ -1,7 +1,8 @@
 """Let the local model pick which number function answers a question, and check its choice.
 
-The model only picks a function and copies the lift and time words. Code checks that the words
-are in the question, finds the lift and works out the dates. No number is looked up here.
+The model only picks a function and copies the lift and time words. Code checks that the
+question names that lift and has the time words, and works out the dates. No number is looked
+up here.
 
 Try it on made-up questions with: python -m gym_diary.number_choice
 """
@@ -12,7 +13,7 @@ from datetime import date
 from statistics import median
 
 from gym_diary.llm import ModelError, ask_tools
-from gym_diary.names import find_lift, is_in_note
+from gym_diary.names import find_lift, is_in_note, lifts_named_in
 from gym_diary.times import Dates, find_dates
 
 INSTRUCTIONS = """\
@@ -101,11 +102,12 @@ def choose(question: str, today: date, think: bool = True) -> NumberChoice | Non
 def _read_lift(words: str, question: str) -> str:
     if not words.strip():
         raise UnclearQuestion("I can't tell which lift you mean.")
-    if not is_in_note(words, question):
-        raise UnclearQuestion("The AI's lift words aren't in your question.")
     lift = find_lift(words)
-    if lift is None:
+    if lift is None and is_in_note(words, question):
         raise UnclearQuestion(f'I don\'t know the lift "{words}".')
+    # The model may write another form, such as "deadlift" for "deadlifted".
+    if lift not in lifts_named_in(question):
+        raise UnclearQuestion("The AI's lift words aren't in your question.")
     return lift
 
 

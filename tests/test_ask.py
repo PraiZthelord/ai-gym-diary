@@ -11,10 +11,13 @@ from gym_diary import ask
 from gym_diary.db import connect, mark_as_fake
 from gym_diary.diary import SetEntry, add_session
 from gym_diary.llm import ModelError, ModelUnavailable, TextTooLong
+from gym_diary.number_choice import NumberChoice, UnclearQuestion
+from gym_diary.times import Dates
 from gym_diary.word_search import FoundNote
 
 NOTHING = "I couldn't find this in the notes closest to your question."
-ONLY_NOTES = "It only reads your notes for now, not your weights or reps."
+FOR_THE_NOTES = "I understood: a question for your notes, not for your saved sets"
+BEST_SQUAT = NumberChoice("best_set", "squat", Dates("2025-03-01", "2025-03-31"))
 CLOCK = FoundNote("2025-03-02", "The clock runs slow", 0.91234)
 LONG = FoundNote("2025-01-05", 'Two lines: "ok" & 5x5\n\n  second line, ümlaut', 0.5)
 
@@ -30,11 +33,19 @@ def path(tmp_path):
 
 @pytest.fixture
 def model(monkeypatch):
-    """Answers with the notes chosen by the test, and keeps what it was asked."""
+    """Answers with the choice and notes set by the test, and keeps what it was asked."""
 
     class Fake:
+        choice = None  # no function fits, so the notes are searched
         answer = ()
+        chosen = ()
         asked = ()
+
+        def choose(self, question, today):
+            self.chosen += ((question, today),)
+            if isinstance(self.choice, BaseException):
+                raise self.choice
+            return self.choice
 
         def __call__(self, conn, question, today):
             self.asked += ((question, today),)
@@ -46,6 +57,7 @@ def model(monkeypatch):
 
     fake = Fake()
     monkeypatch.setattr(ask, "notes_that_answer", fake)
+    monkeypatch.setattr(ask, "choose", fake.choose)
     return fake
 
 
@@ -89,13 +101,44 @@ def test_with_no_picked_note_it_says_so(run):
 
 
 @pytest.mark.parametrize("answer", [(), (CLOCK,)])
-def test_it_always_says_that_it_only_reads_notes(run, model, answer):
+def test_it_says_when_it_took_the_question_to_the_notes(run, model, answer):
     model.answer = answer
-    assert ONLY_NOTES in run().splitlines()
+    lines = run().splitlines()
+    assert FOR_THE_NOTES in lines
+    assert lines.index(FOR_THE_NOTES) < len(lines) - 1  # above the answer
+
+
+def test_a_number_question_is_answered_from_the_sets_and_not_the_notes(run, model):
+    model.choice = BEST_SQUAT
+    lines = run("Best squat in March?").splitlines()
+    assert lines[-2:] == [
+        "I understood: best set, squat, 1 to 31 March 2025",
+        "Heaviest set: 100 kg x 5 on 2025-03-02",
+    ]
+    assert model.chosen == (("Best squat in March?", date.today()),)
+    assert model.asked == ()
+
+
+def test_an_unclear_question_gives_no_number_says_why_and_skips_the_notes(run, model):
+    model.choice = UnclearQuestion('I don\'t know the lift "front squat".')
+    out = run("Best front squat?")
+    assert out.splitlines()[-1] == 'No number: I don\'t know the lift "front squat".'
+    assert "I understood" not in out
+    assert model.asked == ()
+
+
+@pytest.mark.parametrize("problem", [ModelError("a broken reply"), ModelUnavailable("off")])
+def test_a_broken_choice_is_not_taken_to_the_notes(path, model, stops, problem):
+    model.choice = problem
+    message, out = stops("Best squat?", "--diary", path)
+    assert message == f"No answer. Problem: {problem}"
+    assert "I understood" not in out and NOTHING not in out
+    assert model.asked == ()
 
 
 def test_the_question_and_today_are_passed_on(run, model):
     run('Was "it" slow?')
+    assert model.chosen == (('Was "it" slow?', date.today()),)
     assert model.asked == (('Was "it" slow?', date.today()),)
 
 
@@ -107,7 +150,8 @@ def test_it_says_which_diary_is_used(run, path):
 
 
 @pytest.mark.parametrize(
-    "answer", [(), (CLOCK,), ModelError("bad"), ModelUnavailable("off"), KeyboardInterrupt()]
+    "answer",
+    [(), (CLOCK,), ModelError("bad"), ModelUnavailable("off"), KeyboardInterrupt(), BEST_SQUAT],
 )
 def test_the_diary_file_never_changes(path, model, answer):
     def state():
@@ -117,6 +161,8 @@ def test_the_diary_file_never_changes(path, model, answer):
     # Without these the normal way of opening a diary would write to it.
     with closing(sqlite3.connect(path)) as conn, conn:
         conn.execute("DELETE FROM lifts WHERE name != 'squat'")
+    if answer is BEST_SQUAT:
+        model.choice = answer
     model.answer = answer
     before = state()
     try:
@@ -132,6 +178,7 @@ def test_the_diary_is_opened_so_that_writing_is_impossible(path, monkeypatch):
             conn.execute("DELETE FROM sessions")
         return []
 
+    monkeypatch.setattr(ask, "choose", lambda question, today: None)
     monkeypatch.setattr(ask, "notes_that_answer", write)
     ask.main(["Is it slow?", "--diary", str(path)])
 
@@ -164,7 +211,7 @@ def test_ctrl_c_stops_without_an_error_report(path, model, stops):
 def test_an_empty_question_is_refused(path, model, stops, question):
     message, _ = stops(question, "--diary", path)
     assert message == "Please type a question."
-    assert model.asked == ()
+    assert model.chosen == model.asked == ()
 
 
 def test_a_missing_file_is_refused_and_not_created(tmp_path, model, stops):
@@ -172,7 +219,7 @@ def test_a_missing_file_is_refused_and_not_created(tmp_path, model, stops):
     message, _ = stops("Is it slow?", "--diary", missing)
     assert message == f"There is no such file: {missing}"
     assert not missing.exists()
-    assert model.asked == ()
+    assert model.chosen == model.asked == ()
 
 
 def test_a_file_that_is_not_a_diary_is_refused_unchanged(tmp_path, model, stops):
@@ -187,7 +234,7 @@ def test_a_file_that_is_not_a_diary_is_refused_unchanged(tmp_path, model, stops)
         assert message == f"This is not a diary: {file}"
     assert text.read_text(encoding="utf-8") == "hello"
     assert other.read_bytes() == before
-    assert model.asked == ()
+    assert model.chosen == model.asked == ()
 
 
 def test_your_own_diary_is_the_default(path, model, monkeypatch, capsys):
@@ -210,4 +257,4 @@ def test_a_locked_diary_gives_a_clear_message(path, model, stops):
         other.execute("BEGIN EXCLUSIVE")
         message, _ = stops("Is it slow?", "--diary", path)
     assert message.startswith("Can't read the diary.")
-    assert model.asked == ()
+    assert model.chosen == model.asked == ()

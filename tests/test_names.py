@@ -1,7 +1,7 @@
 import pytest
 
 from gym_diary.db import LIFTS, LIFTS_BY_BODY_PART
-from gym_diary.names import find_lift, is_in_note, is_unclear
+from gym_diary.names import find_lift, is_in_note, is_unclear, lifts_named_in
 
 NAMES = [
     (name, lift)
@@ -96,6 +96,36 @@ def test_unclear_names(written):
 def test_other_names_are_not_matched_or_unclear(written):
     assert find_lift(written) is None
     assert not is_unclear(written)
+
+
+@pytest.mark.parametrize(("name", "lift"), NAMES)
+def test_every_name_is_found_inside_a_question_as_that_lift_only(name, lift):
+    for form in (name, plural(name)):
+        for written in (form.replace("_", " "), form.replace("_", "-").upper()):
+            assert lifts_named_in(f"What was my best {written} last month?") == {lift}
+
+
+@pytest.mark.parametrize(
+    ("question", "lifts"),
+    [
+        ("What's the heaviest I've ever deadlifted?", {"deadlift"}),
+        ("All my deadlifting since May", {"deadlift"}),
+        ("How often have I squatted?", {"squat"}),
+        ("The most I benched?", {"bench"}),
+        ("Did I bench or do lat pull-downs?", {"bench", "lat_pulldown"}),
+        # A longer name is one lift, and the shorter one inside it isn't named.
+        ("How much have I romanian deadlifted?", {"romanian_deadlift"}),
+        ("When did I last incline bench?", {"incline_bench"}),
+        ("How heavy have I close-grip benched?", {"close_grip_bench"}),
+        ("Best bulgarian split squat?", {"bulgarian_split_squat"}),
+        ("Best romanian deadlift and deadlift?", {"romanian_deadlift", "deadlift"}),
+        ("How often did I train?", set()),
+        ("How many benches are free, squatters?", {"bench"}),
+        ("", set()),
+    ],
+)
+def test_lifts_named_in_a_question(question, lifts):
+    assert lifts_named_in(question) == lifts
 
 
 def test_every_lift_is_covered():

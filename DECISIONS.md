@@ -302,3 +302,19 @@ Scored once with the rules above, on practice questions about the FAKE diary. Th
 - **Checked by the evaluator** from the saved files only, without asking the AI again. All counts match.
 - **No changes based on these 30 questions** may be scored on them again. New questions are needed for that.
 - **Where:** `evals/results/2027-01-02T19-34-42_function-choices.json`.
+
+## 2027-01-02: step D, `ask` answers number questions
+- **The user approved this** after seeing the score.
+- **`ask` first lets the AI pick.** A number function is answered from the saved sets with SQL. If none fits, it searches the notes, as before. An unclear lift or time, or a broken reply, gives no number and doesn't search the notes.
+- **"I understood"** is above every answer, with the function, lift and dates. For the notes it says so too.
+- **The days used** are in every number answer, and it says when nothing was found.
+- **Tried on a few made-up questions** with the FAKE demo diary, not a score. The numbers matched a separate SQL check. "What's the heaviest I've ever deadlifted?" was refused, because the AI didn't copy "deadlifted" exactly. See the next section.
+
+## 2027-01-02: another form of a lift in the question is accepted
+- **The user's decision:** the AI's lift words are fine if they mean a lift that the question also names, in any form `find_lift` knows. So "deadlift" is accepted for "deadlifted". If the question doesn't name that lift, it's still refused.
+- **Why:** "deadlifted" was refused in a try-out of `ask`. In the score, t10 got the same message, probably for the same reason, but the AI's words weren't saved.
+- **The longest name in the question counts.** "Romanian deadlift" and "romanian deadlifted" don't name the deadlift, and "incline benched" doesn't name the bench. This is stricter than before, when "deadlift" copied from "romanian deadlift" was accepted.
+- **Still possible:** the diary doesn't know "front squat", so if the AI copies only "squat" from it, that is accepted. "I understood" above the answer is the safety net.
+- **The 30 questions were not scored again.** The score of 24 right, 0 wrong and 6 refused belongs to the code before this change (`094e418`). A new score needs new questions. The AI's instructions are unchanged.
+- **Tried with the real AI** on 6 throwaway questions about the FAKE demo diary, not a score: "deadlifted", "deadlifting" and "romanian deadlifted" gave the right numbers, and "front squat" was refused. "What's my best squatted weight?" and "When was the last time I benched?" got no answer, because the AI's reply was too long and was cut off, as with t09 and t25. Not fixed.
+- **Found by the reviewer, not fixed:** "romanian deadlifting" is refused if the AI copies it exactly, because `find_lift` doesn't know that form. It only works if the AI writes "romanian deadlift".

@@ -32,6 +32,29 @@ def is_unclear(written: str) -> bool:
     return len(fitting) > 1
 
 
+def lifts_named_in(text: str) -> set[str]:
+    """Return the lifts a text names, in any form find_lift knows.
+
+    The longest name counts, so "romanian deadlift" doesn't name the deadlift too. That also
+    works with a form of the last word, as in "romanian deadlifted".
+    """
+    words = re.findall(r"[^\W_]+", text)
+    lifts, start = set(), 0
+    while start < len(words):
+        for end in range(min(len(words), start + _MOST_WORDS), start, -1):
+            *before, last = words[start:end]
+            lift = find_lift(" ".join([*before, last])) or find_lift(
+                " ".join([*before, find_lift(last) or last])
+            )
+            if lift:
+                lifts.add(lift)
+                start = end
+                break
+        else:
+            start += 1
+    return lifts
+
+
 def is_in_note(name: str, note: str) -> bool:
     """True if the note has this name as whole words, ignoring capitals and extra spaces."""
     name, note = (" ".join(text.casefold().split()) for text in (name, note))
@@ -59,6 +82,7 @@ def _words(name: str) -> list[set[str]]:
     return [set(_singulars(word)) for word in re.findall(r"[^\W_]+", name.casefold())]
 
 
+_MOST_WORDS = 6  # more than any name has, even with "push-down" as two words
 _LIFT_BY_KEY: dict[str, str] = {}
 _WORDS_BY_LIFT: dict[str, list[set[str]]] = {}
 for _part, _lifts in LIFTS_BY_BODY_PART.items():

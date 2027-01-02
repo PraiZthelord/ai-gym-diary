@@ -53,6 +53,23 @@ def test_a_lift_function_with_its_lift_and_dates(model, function):
     assert choice == NumberChoice(function, "squat", NOVEMBER)
 
 
+@pytest.mark.parametrize(
+    ("question", "words", "lift"),
+    [
+        ("What's the heaviest I've ever deadlifted?", "deadlift", "deadlift"),
+        ("Show me all my deadlifting", "deadlift", "deadlift"),
+        ("How often have I squatted?", "squat", "squat"),
+        ("What's the most I benched?", "bench", "bench"),
+        ("What's the most I benched?", "bench press", "bench"),
+        ("My best squats?", "squatting", "squat"),
+        ("Best RDL?", "romanian deadlift", "romanian_deadlift"),
+    ],
+)
+def test_another_form_of_a_lift_in_the_question_is_accepted(model, question, words, lift):
+    model.calls = [lift_call(words, "")]
+    assert choose(question, TODAY).lift == lift
+
+
 def test_training_days_need_no_lift(model):
     model.calls = [("count_training_days", {"time": "last month"})]
     choice = choose("How many days did I train last month?", TODAY)
@@ -94,7 +111,13 @@ def test_the_question_is_sent_as_it_is(model):
         ("Best squat in the last month?", "squat", "in the last month", 'time "in the last month"'),
         # Words the AI changed or made up, even if they mean something to the code.
         ("Best bench last month?", "squat", "last month", "lift words"),
-        ("Best benching last month?", "bench", "last month", "lift words"),
+        ("Best squat last month?", "deadlift", "last month", "lift words"),
+        ("My best last month?", "squat", "last month", "lift words"),
+        ("Best bench last month?", "front squat", "last month", "lift words"),
+        # The question names another lift, whose name holds the AI's words.
+        ("Best romanian deadlift last month?", "deadlift", "last month", "lift words"),
+        ("Most I romanian deadlifted last month?", "deadlift", "last month", "lift words"),
+        ("Most I incline benched last month?", "bench", "last month", "lift words"),
         ("Best squat?", "squat", "last month", "time words"),
         ("Best squat last monthly?", "squat", "last month", "time words"),
         # No lift at all.

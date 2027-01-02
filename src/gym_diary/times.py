@@ -55,6 +55,11 @@ def find_dates(words: str | None, today: date) -> Dates | None:
     return Dates(start.isoformat(), min(end, today).isoformat())
 
 
+def month_name(day: date) -> str:
+    """The English month, whatever language the computer uses."""
+    return _MONTHS[day.month - 1].capitalize()
+
+
 def _first_and_last_day(words: str, today: date) -> tuple[date, date] | None:
     """The days the words mean. They may still be in the future."""
     day = timedelta(days=1)
