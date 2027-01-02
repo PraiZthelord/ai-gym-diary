@@ -14,6 +14,7 @@ from gym_diary.llm import (
     ModelUnavailable,
     TextTooLong,
     ask_json,
+    ask_tools,
     embed_model_id,
     embed_notes,
     embed_question,
@@ -202,6 +203,85 @@ def test_bad_replies_are_errors_that_never_show_private_text(ollama, reply, capl
     assert error.value.__suppress_context__ or error.value.__context__ is None
     assert caplog.records == []
     assert capfd.readouterr() == ("", "")
+
+
+TOOLS = [{"type": "function", "function": {"name": "best_set", "parameters": {}}}]
+CALL = {"function": {"name": "best_set", "arguments": {"lift": "squat"}}}
+
+
+def tool_reply(calls, done="stop"):
+    message = {"content": "", "thinking": SECRET, "tool_calls": calls}
+    return (200, {"message": message, "done_reason": done})
+
+
+@pytest.mark.parametrize("think", [True, False])
+def test_tool_calls_are_returned_and_the_right_request_is_sent(ollama, think):
+    ollama.replies["/api/chat"] = tool_reply([CALL, CALL])
+    calls = ask_tools("Pick one.", "best squat?", TOOLS, think=think)
+    assert calls == [("best_set", {"lift": "squat"})] * 2
+    assert ollama.paths() == ["/api/show", "/api/chat"]
+    assert ollama.chat_request() == {
+        "model": llm.DEFAULT_MODEL,
+        "messages": [
+            {"role": "system", "content": "Pick one."},
+            {"role": "user", "content": "best squat?"},
+        ],
+        "tools": TOOLS,
+        "stream": False,
+        "think": think,
+        "options": {"temperature": 0, "seed": 0, "num_ctx": 8192, "num_predict": 2048},
+    }
+
+
+def test_thinking_is_on_by_default_for_tools(ollama):
+    ollama.replies["/api/chat"] = tool_reply([CALL])
+    ask_tools("Pick one.", "best squat?", TOOLS)
+    assert ollama.chat_request()["think"] is True
+
+
+@pytest.mark.parametrize("message", [{"content": SECRET}, {"content": "", "tool_calls": []}])
+def test_a_reply_without_tool_calls_gives_an_empty_list(ollama, message):
+    ollama.replies["/api/chat"] = (200, {"message": message, "done_reason": "stop"})
+    assert ask_tools("Pick one.", "best squat?", TOOLS) == []
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        (500, {"error": SECRET}),
+        (200, {"unexpected": SECRET}),
+        (200, {"message": SECRET}),
+        tool_reply(SECRET),
+        tool_reply([SECRET]),
+        tool_reply([{"function": SECRET}]),
+        tool_reply([{"function": {"name": SECRET}}]),
+        tool_reply([{"function": {"name": 5, "arguments": {}}}]),
+        tool_reply([{"function": {"name": "best_set", "arguments": SECRET}}]),
+        tool_reply([CALL], done="length"),
+    ],
+)
+def test_bad_tool_replies_are_errors_that_never_show_private_text(ollama, reply, caplog, capfd):
+    ollama.replies["/api/chat"] = reply
+    with pytest.raises(ModelError) as error:
+        ask_tools("Pick one.", SECRET, TOOLS)
+    assert SECRET not in str(error.value)
+    assert error.value.__cause__ is None
+    assert error.value.__suppress_context__ or error.value.__context__ is None
+    assert caplog.records == []
+    assert capfd.readouterr() == ("", "")
+
+
+def test_a_cloud_model_never_sees_a_question_for_tools(ollama):
+    ollama.replies["/api/show"] = (200, {"remote_model": "x"})
+    with pytest.raises(ModelError, match="cloud"):
+        ask_tools("Pick one.", SECRET, TOOLS)
+    assert ollama.paths() == ["/api/show"]
+
+
+def test_a_question_that_is_too_long_for_tools_is_refused_before_sending(ollama):
+    with pytest.raises(ModelError, match="too long"):
+        ask_tools("Pick one.", "x" * (llm.MAX_TEXT_LENGTH + 1), TOOLS)
+    assert ollama.requests == []
 
 
 def vector(first, size=768):

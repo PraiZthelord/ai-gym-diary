@@ -41,6 +41,12 @@ def test_every_name_is_found_however_it_is_written(name, lift):
         ("tricep push-downs", "triceps_pushdown"),
         ("chest flys", "chest_fly"),
         ("leg  presses", "leg_press"),
+        ("squatted", "squat"),
+        ("squatting", "squat"),
+        ("benched", "bench"),
+        ("Benching", "bench"),
+        ("deadlifted", "deadlift"),
+        ("dead-lifting", "deadlift"),
     ],
 )
 def test_common_names(written, lift):
@@ -56,7 +62,17 @@ def test_unclear_names_stay_unclear_in_the_plural(name, write):
 
 @pytest.mark.parametrize(
     "written",
-    ["sumo DL", "paused RDL", "stiff leg deadlift", "hack squat", "decline bench", "bench dips"],
+    [
+        "sumo DL",
+        "paused RDL",
+        "stiff leg deadlift",
+        "hack squat",
+        "decline bench",
+        "bench dips",
+        "front squatted",
+        "incline benched",
+        "romanian deadlifting",
+    ],
 )
 def test_names_with_extra_words_are_not_known(written):
     assert find_lift(written) is None

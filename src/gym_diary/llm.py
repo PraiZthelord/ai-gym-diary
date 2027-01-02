@@ -21,6 +21,7 @@ TIMEOUT_SECONDS = 120  # the first call also loads the model
 MAX_TEXT_LENGTH = 4000
 CONTEXT_TOKENS = 8192  # room for instructions, text and answer; Ollama silently cuts any excess
 MAX_ANSWER_TOKENS = 1024
+MAX_TOOL_TOKENS = 2048  # the model thinks before it picks a tool, which counts too
 
 EMBED_MODEL = "nomic-embed-text"
 VECTOR_LENGTH = 768  # how many numbers this model returns for each text
@@ -92,6 +93,51 @@ def ask_json(instructions: str, text: str, schema: dict, model: str = DEFAULT_MO
     if not isinstance(answer, dict):
         raise ModelError("the model did not answer in the expected form")
     return answer
+
+
+def ask_tools(
+    instructions: str, text: str, tools: list[dict], think: bool = True, model: str = DEFAULT_MODEL
+) -> list[tuple[str, dict]]:
+    """Ask the model to pick from the tools. Returns each pick's name and arguments.
+
+    The list is empty if it picked none. Names and arguments may be wrong, so callers must
+    check them. With think=False this model still thinks. SKIP_THINKING isn't used here,
+    because in a trial the model then wrote its pick as plain text, not as a tool call.
+    """
+    if len(text) > MAX_TEXT_LENGTH:
+        raise ModelError(f"the text is too long (limit: {MAX_TEXT_LENGTH} characters)")
+    _local_model_info(model)  # refuses a cloud model before any text is sent
+    reply = _call(
+        "/api/chat",
+        {
+            "model": model,
+            "messages": [
+                {"role": "system", "content": instructions},
+                {"role": "user", "content": text},
+            ],
+            "tools": tools,
+            "stream": False,
+            "think": think,
+            "options": {
+                "temperature": 0,
+                "seed": 0,
+                "num_ctx": CONTEXT_TOKENS,
+                "num_predict": MAX_TOOL_TOKENS,
+            },
+        },
+    )
+    if reply.get("done_reason") == "length":
+        raise ModelError("the model's answer was too long and got cut off")
+    try:
+        calls = [call["function"] for call in reply["message"].get("tool_calls") or []]
+        picks = [(call["name"], call["arguments"]) for call in calls]
+    except (AttributeError, KeyError, TypeError):
+        picks = None
+    if picks is None or not all(
+        isinstance(name, str) and isinstance(arguments, dict) for name, arguments in picks
+    ):
+        raise ModelError("the model did not pick a tool in the expected form")
+    return picks
 
 
 def embed_notes(notes: list[str]) -> list[list[float]]:

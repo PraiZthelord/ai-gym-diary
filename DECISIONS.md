@@ -253,3 +253,21 @@ Scored once with the settings above, on the FAKE diary. The code was committed f
 - **Approved by the user,** including the times in part 3 of the plan.
 - **Limits, fixed before anything is scored:** at most 2 wrong and 6 refused of 30 new questions.
 - **One change, for step B:** `find_lift` also learns "squatted", "squatting", "benched", "benching", "deadlifted" and "deadlifting", as nicknames.
+
+## 2027-01-02: step B, the AI picks a number function
+- **"No function fits" is its own choice,** `no_function_fits`, next to the 5 number functions. So an empty reply, which gives no number, is never taken for it.
+- **The AI must always fill in the time,** as an empty text if there is none. A reply that leaves it out is unusable, because "no time" means the whole diary.
+- **Thinking stays on.** "Off" only means what Ollama is told: this model still thinks. Skipping it with an empty thinking block was much faster in a one-off trial (no saved script), but the choice came back as plain text, not as a tool call.
+- **Tried on made-up questions, not a score.** The instructions were changed once, after the first try: "benched" was copied as "bench", and "the last time" was taken for a period. Then 5 new questions were added.
+
+| Made-up questions | Thinking on | Thinking off |
+|---|---|---|
+| First try: as expected | 8 of 10 | 8 of 10 |
+| After the change: the same 10 | 10 of 10 | 10 of 10 |
+| After the change: the 5 new ones | 5 of 5 | 4 of 5 |
+| After the change: usual and slowest time for one question | 7.9 s, 32.8 s | 8.5 s, 35.1 s |
+
+- **The times are from one run and vary.** When the reviewer ran it again, the choices matched as often, but with thinking off the usual time was 10.7 s and one question hit the 120-second limit. A slow computer can therefore cause a refusal.
+- **Every miss was a refusal,** never a choice with the wrong function, lift or dates. One or two misses in so few questions could be luck.
+- **Run it again:** `python -m gym_diary.number_choice`. The first try used the older instructions, which were not committed.
+- **The nicknames also work when typing a session:** a note that says "benched" no longer asks which lift it is.
