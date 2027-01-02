@@ -271,3 +271,15 @@ Scored once with the settings above, on the FAKE diary. The code was committed f
 - **Every miss was a refusal,** never a choice with the wrong function, lift or dates. One or two misses in so few questions could be luck.
 - **Run it again:** `python -m gym_diary.number_choice`. The first try used the older instructions, which were not committed.
 - **The nicknames also work when typing a session:** a note that says "benched" no longer asks which lift it is.
+
+## 2027-01-02: how the number function choices are scored, fixed before scoring
+- **Questions:** 30 new ones in `evals/fake_diary_made_up_by_ai/function_questions.jsonl`, 20 number questions and 10 that no function fits. The user asked the reviewer to judge them. It asked for new wording in 5 (t06, t08, t09, t13 and t16), because they had two readings or were too close to the try-out questions. No right answer changed.
+- **Right:** exactly the right function, lift and dates, or "no function fits" when none does.
+- **Wrong:** any other choice of a function. If the AI copies only "September" from "before September", that is wrong, not refused.
+- **Refused:** the lift or time is unclear, the reply is unusable or too slow, or a number question is sent to the notes.
+- **Limits:** at most 2 wrong and 6 refused of all 30.
+- **Three likely refusals are kept** (t04, t16, t17), because people ask this way. The code won't be changed to fit them.
+- **If Ollama stops working during the run,** nothing is scored or saved. The message says at which question. A stopped run is not a score: fix the cause and run all 30 again, without changing the instructions, questions or code. If the same question stops it twice with an Ollama error while Ollama is working, stop and ask the user.
+- **Settings:** `qwen3-vl:8b`, ID `9cf69da2b16d`, thinking on. Instructions: SHA-256 `007d3c280bf9f1c1e95a359d5439b6984df39834e77c0ddf117ff7fcb981de45`. Tools: SHA-256 `5f21c6844ea0c4e2ed7da63504f1037d75a547cd2338c43d271d5833b63088f5`. Both are from commit `e738d67`.
+- **Rule: score once,** only after the user says so, with `python -m gym_diary.choice_scoring`.
+- **What the score won't show:** lifts the app doesn't know, such as "front squat", and "last month" in a number question. Claude wrote both the instructions and the questions, so real questions may be harder.

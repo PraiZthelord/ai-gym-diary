@@ -93,3 +93,21 @@ Counting the number questions too, 17 days are used by both parts.
 
 The user approved the number questions, the no-answer questions and the split on
 2026-12-30. They are fixed from then on. `tests/test_questions.py` fails if one changes.
+
+## Questions for picking a number function
+
+`function_questions.jsonl` has 30 more questions, written by AI on 2027-01-02, after the AI's
+instructions were finished and before it was asked any of them. They are not part of the split
+above. They test only whether the app picks the right function, lift and dates, not the number.
+
+- 20 have the right `function` (4 for each), `lift`, `start` and `end`. An empty `start` means
+  from the beginning. Training days need no `lift`.
+- 10 have an empty `function`: no function fits, so the question should go to the notes, even if
+  the notes have no answer.
+- Limits, fixed before scoring: at most 2 wrong and 6 refused.
+- The app doesn't know the times in t04, t16 and t17, so a refusal is likely. They were kept
+  because people ask this way.
+- No question has a lift the app doesn't know, such as "front squat", and no number question
+  says "last month". The score says nothing about those.
+
+Score them with `python -m gym_diary.choice_scoring`, once.

@@ -24,6 +24,7 @@ FINGERPRINTS = {
     "questions.jsonl": "e1d83c0b2f1b65b29a220414d7a198f08ac70926255fa7e29ab13add38999fb6",
     "number_questions.jsonl": "3f8c1190708787c9f660a7ff5fbd6be4b083ede3fbfcc9c03a8d2c4b219257e5",
     "no_answer_questions.jsonl": "e17c134c0e16253df620fa07366b6d01b77b338c13b0f0980a689ed75496daf4",
+    "function_questions.jsonl": "fb59b2fd07d21ff69bc73f0c532ef21c66de22131e55bc36d88c13ffd1b28a33",
     "split.json": "dcc248d508bf04f984b7250b02678bf3b1f8a9a03ca8b9bb73d81c4bf68f7db4",
 }
 # Words that say nothing about which note is meant. "gym" and "train" fit almost any day.
